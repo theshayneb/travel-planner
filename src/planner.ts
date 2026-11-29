@@ -1,5 +1,5 @@
 /** The planner UI. Used by the `travel-planner` block inside Trip notes and by the full-screen view. */
-import { App, Component, MarkdownRenderer, moment, Notice, requestUrl, setIcon, TFile } from "obsidian";
+import { App, Component, MarkdownRenderer, Menu, moment, Notice, requestUrl, setIcon, TFile } from "obsidian";
 import { bucketOf, groupByDay, groupIdeas, localDate, mergeItems, tripDays } from "./itinerary";
 import { LookupResult, lookupUrl, parseResults } from "./lookup";
 import { mapsUrl } from "./maps";
@@ -352,7 +352,18 @@ export class Planner extends Component {
 		const main = card.createDiv({ cls: "htp-main" });
 		const title = main.createDiv({ cls: "htp-card-title" });
 		if (item.time) setIcon(title.createSpan({ cls: "htp-icon" }), cat.icon);
-		title.createSpan({ cls: "htp-name", text: item.name });
+		// Tapping the name opens its note, when there is one.
+		const hasNote = !!item.path && !item.missing;
+		const name = title.createEl(hasNote ? "a" : "span", { cls: "htp-name", text: item.name });
+		if (hasNote) {
+			name.addClass("htp-name-link");
+			name.setAttr("href", "#");
+			name.onClickEvent(e => {
+				e.preventDefault();
+				e.stopPropagation();
+				this.openNote(item.path ?? "");
+			});
+		}
 		title.createSpan({ cls: "htp-chip", text: cat.label });
 		if (item.rating) title.createSpan({ cls: "htp-rating", text: item.rating });
 
@@ -389,15 +400,23 @@ export class Planner extends Component {
 
 		if (outfit) this.drawOutfitCard(card, outfit.date, outfit.past);
 
-		// Open note / schedule / edit / delete sit in the card's top-right corner.
+		// Open note / schedule / edit / delete: buttons in the card's top-right corner; on phones, one "⋯" menu
+		// beside the name instead (the CSS shows one or the other), so cards don't need a row of buttons.
+		const doable = this.cardActions(item);
 		const tools = card.createDiv({ cls: "htp-tools" });
-		if (item.path && !item.missing) this.tool(tools, "file-text", "Open note", () => this.openNote(item.path ?? ""));
-		if (item.origin === "legacy") {
-			this.tool(tools, "calendar-plus", item.date ? "Schedule another visit" : "Schedule", () => this.scheduleNote(item));
-		} else {
-			this.tool(tools, "pencil", "Edit", () => void this.edit(item.id));
-			if (item.origin === "inline") this.tool(tools, "file-plus", "Convert to note", () => void this.convert(item.id));
-			this.tool(tools, "trash-2", item.origin === "visit" ? "Remove from trip" : "Delete", () => void this.remove(item));
+		for (const a of doable) this.tool(tools, a.icon, a.label, a.run);
+		if (doable.length) {
+			const more = title.createEl("button", { cls: "clickable-icon htp-more", attr: { "aria-label": "More actions" } });
+			setIcon(more, "ellipsis");
+			more.onClickEvent(e => {
+				e.preventDefault();
+				e.stopPropagation();
+				const menu = new Menu();
+				for (const a of doable) {
+					menu.addItem(i => i.setTitle(a.label).setIcon(a.icon).setWarning(!!a.warning).onClick(() => a.run()));
+				}
+				menu.showAtMouseEvent(e);
+			});
 		}
 
 		if (item.imageSrc) {
@@ -410,6 +429,20 @@ export class Planner extends Component {
 		const a = parent.createEl("a", { cls: "htp-link external-link", href, attr: { target: "_blank", rel: "noopener" } });
 		setIcon(a.createSpan({ cls: "htp-link-icon" }), icon);
 		a.createSpan({ text });
+	}
+
+	/** What a card can do, in order: open its note, then schedule or edit, convert and delete. */
+	private cardActions(item: DisplayItem): { icon: string; label: string; run: () => void; warning?: boolean }[] {
+		const out: { icon: string; label: string; run: () => void; warning?: boolean }[] = [];
+		if (item.path && !item.missing) out.push({ icon: "file-text", label: "Open note", run: () => this.openNote(item.path ?? "") });
+		if (item.origin === "legacy") {
+			out.push({ icon: "calendar-plus", label: item.date ? "Schedule another visit" : "Schedule", run: () => this.scheduleNote(item) });
+		} else {
+			out.push({ icon: "pencil", label: "Edit", run: () => void this.edit(item.id) });
+			if (item.origin === "inline") out.push({ icon: "file-plus", label: "Convert to note", run: () => void this.convert(item.id) });
+			out.push({ icon: "trash-2", label: item.origin === "visit" ? "Remove from trip" : "Delete", run: () => void this.remove(item), warning: true });
+		}
+		return out;
 	}
 
 	private tool(parent: HTMLElement, icon: string, label: string, run: () => void): void {

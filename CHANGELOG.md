@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.3
+
+- On phones (and other narrow panes), each card's buttons are replaced by one **⋯** beside its name, opening
+  Obsidian's menu with the same actions (Open note, Schedule, Edit, Convert to note, Delete / Remove from trip). Cards
+  no longer need a row of buttons, so they're much shorter. Wider panes keep the buttons.
+- Tapping a card's name opens its note, when it has one.
+
 ## 0.5.2
 
 - Tapping an outfit's photo in the itinerary opens the outfit's note again. Image viewers (core or plugins) were

@@ -39,3 +39,6 @@ input, textarea, select { font: inherit; font-size: 14px; padding: 4px 8px; bord
 .harness-callout { border-left: 3px solid var(--color-accent); padding: 8px 10px; background: var(--background-secondary); border-radius: 6px; }
 .suggestion-container { background: var(--background-primary); border: 1px solid var(--background-modifier-border); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); padding: 4px; z-index: 50; }
 .suggestion-item { padding: 6px 8px; border-radius: 4px; } .suggestion-item:first-child { background: var(--background-modifier-hover); }
+.menu { width: 190px; padding: 4px; border-radius: 8px; border: 1px solid var(--background-modifier-border); background: var(--background-secondary); box-shadow: 0 8px 24px rgba(0,0,0,.35); font-size: 13px; z-index: 40; }
+.menu-item { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 5px; color: var(--text-normal); }
+.menu-item.is-warning { color: var(--text-error); } .menu-item-icon svg { width: 16px; height: 16px; }

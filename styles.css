@@ -275,6 +275,20 @@
 	width: var(--icon-xs);
 	height: var(--icon-xs);
 }
+.htp-planner .htp-more {
+	display: none;
+	margin: calc(-1 * var(--size-2-2)) calc(-1 * var(--size-2-2)) 0 auto;
+	align-self: flex-start;
+}
+.htp-planner a.htp-name-link {
+	color: inherit;
+	text-decoration: none;
+	cursor: pointer;
+}
+.htp-planner a.htp-name-link:hover {
+	color: var(--text-accent);
+	text-decoration: underline;
+}
 .htp-tools {
 	display: flex;
 	flex: 0 0 auto;
@@ -595,10 +609,14 @@
 
 /* ---------- Phone and narrow panes ---------- */
 @container (max-width: 480px) {
-	/* The outfit shrinks a little, and the card's buttons move to their own row at the bottom. */
-	.htp-card.has-outfit {
-		flex-wrap: wrap;
+	/* One "⋯" menu beside the name instead of a row of buttons, so cards stay short. */
+	.htp-planner .htp-card .htp-tools {
+		display: none;
 	}
+	.htp-planner .htp-card .htp-more {
+		display: inline-flex;
+	}
+	/* The outfit shrinks a little. */
 	.htp-card.has-outfit .htp-main {
 		flex: 1 1 0;
 	}
@@ -608,12 +626,6 @@
 	}
 	.htp-card.has-outfit .htp-outfit-photo {
 		height: 92px;
-	}
-	.htp-card.has-outfit .htp-tools {
-		order: 10;
-		flex: 1 0 100%;
-		justify-content: flex-end;
-		margin: 0;
 	}
 	/* Weather goes under the time instead of beside it, to keep room for the card's text. */
 	.htp-planner.htp-has-weather .htp-card .htp-when.htp-when--wx {

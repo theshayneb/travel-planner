@@ -84,5 +84,6 @@ void planner.render().then(async () => {
 			await new Promise(r => setTimeout(r, 50));
 		}
 	}
+	if (params.get("menu")) document.querySelectorAll<HTMLButtonElement>(".htp-more")[1]?.click();
 	document.body.setAttribute("data-ready", "1");
 });

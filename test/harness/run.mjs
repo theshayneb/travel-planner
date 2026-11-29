@@ -19,7 +19,7 @@ const bundle = await esbuild.build({
 	entryPoints: [join(here, "entry.ts")], bundle: true, write: false, format: "iife", platform: "browser", target: "es2022",
 	alias: { obsidian: join(here, "obsidian.ts") }, logLevel: "warning",
 });
-const used = new Set([...readFileSync(join(root, "src/planner.ts"), "utf8").matchAll(/"([a-z0-9-]+)"/g), ...readFileSync(join(root, "src/model.ts"), "utf8").matchAll(/icon: "([a-z0-9-]+)"/g), ...readFileSync(join(root, "src/weather.ts"), "utf8").matchAll(/"([a-z0-9-]+)"/g), ...["arrow-up", "arrow-down", "droplet"].map(n => [null, n])].map(m => m[1]));
+const used = new Set([...readFileSync(join(root, "src/planner.ts"), "utf8").matchAll(/"([a-z0-9-]+)"/g), ...readFileSync(join(root, "src/model.ts"), "utf8").matchAll(/icon: "([a-z0-9-]+)"/g), ...readFileSync(join(root, "src/weather.ts"), "utf8").matchAll(/"([a-z0-9-]+)"/g), ...["arrow-up", "arrow-down", "droplet", "ellipsis", "file-text", "pencil", "trash-2", "file-plus", "calendar-plus"].map(n => [null, n])].map(m => m[1]));
 const iconMap = Object.fromEntries([...used].filter(n => icons[n]).map(n => [n, icons[n]]));
 const html = `<!doctype html><meta charset="utf-8"><style>${readFileSync(join(here, "theme.css"), "utf8")}\n${readFileSync(join(root, "styles.css"), "utf8")}</style>
 <body><div id="root"></div><script>window.ICONS=${JSON.stringify(iconMap)}</script><script>${bundle.outputFiles[0].text}</script>`;
@@ -34,6 +34,7 @@ const shots = [
 	["phone-outfits", 412, "tab=outfits", false],
 	["phone-add-modal", 412, "tab=confirmed&modal=1", false],
 	["phone-add-modal-search", 412, "tab=confirmed&modal=1&type=sam", false],
+	["phone-card-menu", 412, "tab=confirmed&menu=1", false],
 	["phone-add-modal-lookup", 412, "tab=confirmed&modal=1&type=Lotus%20of%20Siam&lookup=1", false],
 	["phone-add-modal-picked-dark", 412, "tab=confirmed&modal=1&type=sam&pick=1", true],
 	["column-confirmed-in-callout", 560, "tab=confirmed&tabs=confirmed&callout=1", false],

@@ -109,6 +109,35 @@ export abstract class AbstractInputSuggest<T> {
 		}
 	}
 }
+export class MenuItem {
+	title = ""; icon = ""; warning = false; private run: () => void = () => {};
+	setTitle(t: string): this { this.title = t; return this; }
+	setIcon(i: string): this { this.icon = i; return this; }
+	setWarning(w: boolean): this { this.warning = w; return this; }
+	onClick(fn: () => void): this { this.run = fn; return this; }
+	click(): void { this.run(); }
+}
+/** Obsidian's context menu: drawn as a simple list so screenshots and tests can see and use it. */
+export class Menu {
+	static last: Menu | null = null;
+	items: MenuItem[] = [];
+	addItem(cb: (item: MenuItem) => void): this { const item = new MenuItem(); cb(item); this.items.push(item); return this; }
+	showAtMouseEvent(e: MouseEvent): this {
+		Menu.last = this;
+		document.querySelector(".menu")?.remove();
+		const el = document.body.createDiv({ cls: "menu" });
+		const target = e.target instanceof Element ? e.target.closest("button") : null;
+		const r = target?.getBoundingClientRect();
+		el.style.cssText = `position:absolute;left:${Math.max(8, (r?.right ?? 0) - 190 + window.scrollX)}px;top:${(r?.bottom ?? 0) + 4 + window.scrollY}px`;
+		for (const item of this.items) {
+			const row = el.createDiv({ cls: `menu-item${item.warning ? " is-warning" : ""}` });
+			setIcon(row.createSpan({ cls: "menu-item-icon" }), item.icon);
+			row.createSpan({ text: item.title });
+			row.addEventListener("click", () => { el.remove(); item.click(); });
+		}
+		return this;
+	}
+}
 export class FuzzySuggestModal<T> extends Modal { setPlaceholder(): void {} getItems(): T[] { return []; } }
 export class ButtonComponent {
 	buttonEl: HTMLButtonElement;
