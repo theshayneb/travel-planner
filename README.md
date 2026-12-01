@@ -39,6 +39,10 @@ a standalone note later.
 - **Existing notes keep working.** Place and Event notes that link to the Trip (through `Projects` or any other link, the same
   rule as your `TripEvents` base view) appear in the itinerary using their own `Date`, `End_Date`, `Address`, `Geolink`,
   `Link`, `Notes`, `Image` and `Rating`. Their tags decide what they are. Their `Date` decides when.
+- **Places you go back to.** A place note can keep a `Visits` list (`- 2026-11-28 17:42`, one line per visit, across all
+  trips). On a trip, a linked place shows on every trip day that matches its planned `Date` or one of its `Visits`, at
+  that time; visits from other trips are ignored. A place with nothing inside the trip's dates shows in Ideas. Events
+  still use their `Date` only.
 - **Finds notes you already have.** As you type a name in the add form, a dropdown lists matching Place/Event notes
   from your vault (any word order, accents and apostrophes ignored). Picking one adds that note to the trip as a *visit*
   instead of creating a duplicate. A visit has its own day and time, so the same note can be visited twice, or on
@@ -204,7 +208,7 @@ planner stops writing and says so, instead of guessing. Avoid editing the same t
 | Trip tag / not a trip if tagged | `travel` / `event` |
 | Place tag / event tag | `place` / `event` |
 | Ignore notes tagged / ignore folders | `journal_entry` / `Templates` |
-| Property names | `Date`, `End_Date`, `Projects`, `Address`, `Geolink`, `Link`, `Phone`, `Notes`, `Image`, `Rating`, `Menu`, `Hours`, `Location`, `Dates`, `Sub_Type` |
+| Property names | `Date`, `End_Date`, `Projects`, `Address`, `Geolink`, `Link`, `Phone`, `Notes`, `Image`, `Rating`, `Visits`, `Menu`, `Hours`, `Location`, `Dates`, `Sub_Type` |
 | Maps | Google Maps |
 | Look up places online | on (only runs when you tap **Look up**) |
 | Outfit under each day / outfit tag | on / `outfit` |

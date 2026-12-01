@@ -16,6 +16,8 @@ export interface PropertyNames {
 	notes: string;
 	image: string;
 	rating: string;
+	/** Place notes: past visits ("2026-11-28 17:42"), one per line, kept across trips. */
+	visits: string;
 	menu: string;
 	hours: string;
 	/** Trip: where it is, for the weather (a city or "lat, lng"). */
@@ -68,6 +70,7 @@ export const DEFAULT_SETTINGS: PlannerSettings = {
 		notes: "Notes",
 		image: "Image",
 		rating: "Rating",
+		visits: "Visits",
 		menu: "Menu",
 		hours: "Hours",
 		location: "Location",

@@ -2,7 +2,7 @@
 import { App, normalizePath, TFile } from "obsidian";
 import { localDate, nextTrip } from "./itinerary";
 import { DisplayItem, TravelData, TravelItem } from "./model";
-import { Frontmatter, isTrip, itemFromNote, noteKind, splitDateTime, splitList, firstLinkTarget } from "./notes";
+import { Frontmatter, isTrip, itemFromNote, noteKind, occurrences, splitDateTime, splitList, firstLinkTarget } from "./notes";
 import { isOutfitNote, NoteInfo, OutfitConfig } from "./outfits";
 import { NoteMatch } from "./search";
 import { PlannerSettings } from "./settings-model";
@@ -98,6 +98,9 @@ export class TripVault {
 		const out: DisplayItem[] = [];
 		const resolved = this.app.metadataCache.resolvedLinks;
 		const s = this.settings();
+		const tripFm = this.frontmatter(trip) ?? {};
+		const start = splitDateTime(tripFm[s.props.date]).date;
+		const end = splitDateTime(tripFm[s.props.endDate]).date;
 		for (const file of this.app.vault.getMarkdownFiles()) {
 			if (file.path === trip.path || this.excluded(file)) continue;
 			if (!resolved[file.path]?.[trip.path] && !this.frontmatterLinksTo(file, trip)) continue;
@@ -106,7 +109,17 @@ export class TripVault {
 			if (!fm || !kind) continue;
 			const item = itemFromNote(file.path, file.basename, fm, kind, s);
 			item.imageSrc = this.imageSrc(fm[s.props.image], file.path);
-			out.push(item);
+			// One card per day the note falls on during this trip (a place can have several visits).
+			for (const o of occurrences(fm, kind, s, start, end)) {
+				out.push({
+					...item,
+					id: o.date ? `${item.id}#${o.date}` : item.id,
+					date: o.date,
+					time: o.time,
+					endDate: o.planned ? item.endDate : undefined,
+					endTime: o.planned ? item.endTime : undefined,
+				});
+			}
 		}
 		return out;
 	}

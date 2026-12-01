@@ -101,6 +101,34 @@ export function displayName(basename: string): string {
 	return DATE_IN_PARENS.some(re => re.test(inner)) ? m[1] : basename;
 }
 
+export interface Occurrence {
+	date?: string;
+	time?: string;
+	/** From the note's planned `Date` (it alone carries `End_Date`), rather than a recorded visit. */
+	planned: boolean;
+}
+
+/**
+ * When an existing note shows up on a trip running `start`–`end`.
+ * - Events: on their `Date`, as always.
+ * - Places: on each trip day that matches their planned `Date` or a recorded `Visits` entry. Dates from other trips
+ *   are ignored; a place with nothing inside this trip shows once, undated, in Ideas. When a planned date and a visit
+ *   fall on the same day, the visit (what actually happened) wins. Without trip dates, places use `Date` only.
+ */
+export function occurrences(fm: Frontmatter, kind: Kind, s: PlannerSettings, start?: string, end?: string): Occurrence[] {
+	const planned = splitDateTime(fm[s.props.date]);
+	if (kind === "event" || !start) return [{ ...planned, planned: true }];
+	const last = end && end >= start ? end : start;
+	const inTrip = (d?: string): d is string => !!d && d >= start && d <= last;
+	const raw = fm[s.props.visits];
+	const visits = (Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw]).map(splitDateTime);
+	const byDay = new Map<string, Occurrence>();
+	if (inTrip(planned.date)) byDay.set(planned.date, { ...planned, planned: true });
+	for (const v of visits) if (inTrip(v.date)) byDay.set(v.date, { date: v.date, time: v.time, planned: false });
+	const found = [...byDay.values()].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
+	return found.length ? found : [{ planned: false }];
+}
+
 /** Builds the card for an existing note. Its date/time come from the note's own `Date` unless a visit overrides them. */
 export function itemFromNote(path: string, basename: string, fm: Frontmatter, kind: Kind, s: PlannerSettings): DisplayItem {
 	const p = s.props;

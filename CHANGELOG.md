@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0
+
+- **Visits.** Place notes can keep a `Visits` list (`- 2026-11-28 17:42`) across trips. A place linked to a trip shows
+  on every trip day that matches its planned `Date` or one of its visits, at that time. Visiting twice on one trip gives
+  two cards; a planned date and a visit on the same day give one, at the visit's time. The property name is a setting.
+- A place whose dates all fall outside the trip (for example from an earlier trip to the same city) now shows in Ideas
+  instead of in Past on its old date. Events are unchanged and still use their `Date`.
+
 ## 0.5.3
 
 - On phones (and other narrow panes), each card's buttons are replaced by one **⋯** beside its name, opening

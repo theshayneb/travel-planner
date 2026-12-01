@@ -15,6 +15,7 @@ const PROPERTY_LABELS: [keyof PropertyNames, string, string][] = [
 	["notes", "Notes", ""],
 	["image", "Image", "Shown as the card thumbnail."],
 	["rating", "Rating", ""],
+	["visits", "Visits", "On place notes: dates you went there, kept across trips. A place shows on each trip day it was visited."],
 	["menu", "Menu", "Written when an inline restaurant is converted to a note."],
 	["location", "Trip location", "On the trip note: a city (e.g. Reno, NV) or coordinates, for the weather."],
 	["dates", "Outfit dates", "On outfit, make-up and accessory notes: links to the daily notes they're for."],
