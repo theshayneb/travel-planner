@@ -2,6 +2,8 @@
 
 .htp-planner {
 	--htp-radius: var(--radius-m, 8px);
+	/* Today's events; the same pink as the dashboard's alerts. A CSS snippet can change it. */
+	--htp-today-event: #e07a9e;
 	container-type: inline-size;
 	font-size: var(--font-ui-medium);
 }
@@ -160,6 +162,17 @@
 }
 .htp-card.htp-card--booking .htp-name {
 	font-weight: var(--font-bold);
+}
+
+/* Today's events: pink edge, outline and a light pink wash, over whatever colour their category has. */
+.htp-planner .htp-card.htp-card--today-event {
+	border-color: var(--htp-today-event);
+	border-left-color: var(--htp-today-event);
+	background: color-mix(in srgb, var(--htp-today-event) 12%, var(--background-primary));
+	box-shadow: 0 0 0 1px var(--htp-today-event);
+}
+.htp-planner .htp-card.htp-card--today-event .htp-time {
+	color: var(--htp-today-event);
 }
 
 .htp-when {

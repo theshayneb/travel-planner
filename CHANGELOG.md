@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1
+
+- Today's events stand out in the dashboard's alert pink (#E07A9E): outline, left edge, a light pink wash and the time.
+  Only notes tagged `event` (and Show/Event activities added in the planner) dated today; food, sights and other places
+  are unchanged. The colour is the `--htp-today-event` CSS variable, so a snippet can change it.
+
 ## 0.6.0
 
 - **Visits.** Place notes can keep a `Visits` list (`- 2026-11-28 17:42`) across trips. A place linked to a trip shows

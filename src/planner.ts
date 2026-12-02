@@ -330,6 +330,8 @@ export class Planner extends Component {
 		const cat = categoryOf(item.category, item.kind);
 		const card = parent.createDiv({ cls: `htp-card htp-family-${cat.family}` });
 		if (["event", "stay"].includes(cat.family)) card.addClass("htp-card--booking");
+		// Today's events (notes tagged "event", or Show/Event activities) stand out in the dashboard's alert pink.
+		if (item.kind === "event" && item.date === localDate(new Date())) card.addClass("htp-card--today-event");
 
 		const column = card.createDiv({ cls: "htp-when" });
 		// Timed cards keep room for the weather so their times line up; only the day's first card fills it.
