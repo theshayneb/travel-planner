@@ -69,3 +69,33 @@ describe("card actions in one ⋯ menu (phones)", () => {
 		expect(card("Women's Night Out")?.querySelector("a.htp-name")).toBeNull();
 	});
 });
+
+describe("the trip header (embedded with full, or the full-screen view)", () => {
+	afterEach(() => document.body.empty());
+
+	it("opens the trip note from its name, without a separate button", async () => {
+		const opened: string[] = [];
+		const vault = {
+			read: async () => ({ version: 1, items: [] }),
+			linkedNotes: () => [],
+			noteDetails: () => null,
+			frontmatter: () => ({ Date: "2026-11-22", End_Date: "2026-12-05", tags: ["travel"] }),
+			outfitNotes: () => [],
+		} as unknown as TripVault;
+		const host: PlannerHost = {
+			app: { vault: { getFileByPath: () => null }, workspace: { getLeaf: () => ({ openFile: async (f: TFile) => void opened.push(f.path) }) } } as unknown as PlannerHost["app"],
+			vault,
+			getSettings: () => ({ ...DEFAULT_SETTINGS, showWeather: false }),
+			weather: {} as PlannerHost["weather"],
+			tabMemory: new Map(),
+		};
+		const el = document.body.createDiv();
+		const planner = new Planner(host, el, file("Travel/Visit Mom (2026-11-22).md"), { tabs: ["confirmed"], header: true, padded: false });
+		planner.load();
+		await planner.render();
+		expect(el.querySelector(".htp-header h2")?.textContent).toBe("Visit Mom");
+		expect([...el.querySelectorAll(".htp-header button")].map(b => b.textContent)).toEqual([]);
+		el.querySelector<HTMLAnchorElement>("a.htp-title")?.click();
+		expect(opened).toEqual(["Travel/Visit Mom (2026-11-22).md"]);
+	});
+});

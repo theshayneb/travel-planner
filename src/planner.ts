@@ -189,8 +189,15 @@ export class Planner extends Component {
 
 	private drawHeader(el: HTMLElement, start?: string, end?: string): void {
 		const head = el.createDiv({ cls: "htp-header" });
-		const title = head.createDiv({ cls: "htp-title" });
-		title.createEl("h2", { text: this.trip.basename });
+		// The trip's name and dates are the link to its note.
+		const name = displayName(this.trip.basename);
+		const title = head.createEl("a", { cls: "htp-title", href: "#", attr: { "aria-label": `Open ${name}` } });
+		title.onClickEvent(e => {
+			e.preventDefault();
+			e.stopPropagation();
+			void this.app.workspace.getLeaf(false).openFile(this.trip);
+		});
+		title.createEl("h2", { text: name });
 		if (start) {
 			const a = moment(start, "YYYY-MM-DD");
 			const b = end ? moment(end, "YYYY-MM-DD") : null;
@@ -199,8 +206,6 @@ export class Planner extends Component {
 				: a.format("ddd, MMM D, YYYY");
 			title.createDiv({ cls: "htp-dates", text: range });
 		}
-		const open = head.createEl("button", { text: "Open trip note" });
-		open.onClickEvent(() => void this.app.workspace.getLeaf(false).openFile(this.trip));
 	}
 
 	private drawDays(body: HTMLElement, items: DisplayItem[], emptyText: string): void {

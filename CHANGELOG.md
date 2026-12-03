@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3
+
+- The trip header (an embedded planner with `full`, and the full-screen view) has no **Open trip note** button any
+  more: tap the trip's name or dates to open its note. The name drops a trailing date in parentheses, like other names.
+
 ## 0.6.2
 
 - Deleting a note that a trip has a visit to now removes that visit from the trip. Each device waits 30 seconds first

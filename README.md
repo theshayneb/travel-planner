@@ -137,7 +137,7 @@ full
 
 - `trip:` a link or name of the Trip note, or `next` for the trip under way today, otherwise the next one to start.
   Leave it out to use the note the block is in, as before.
-- `full` shows the full-screen layout: the trip's title and dates and an **Open trip note** button above the tabs.
+- `full` shows the full-screen layout: the trip's name and dates above the tabs; tap them to open the trip note.
 - A line of tabs (`confirmed, ideas, past`) still picks which tabs to show; leave it out for all of them.
 
 The **Add activity to this trip** and **Open full-screen planner** commands also work in a note with an embedded
