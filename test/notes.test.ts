@@ -74,6 +74,7 @@ describe("note names", () => {
 		["Hamilton (May 16, 2026)", "Hamilton"],
 		["Hamilton (16 May 2026)", "Hamilton"],
 		["Marathon (2026)", "Marathon"],
+		["Women's Night Out (2026-12)", "Women's Night Out"],
 	])("drops the trailing date from %s", (name, shown) => {
 		expect(displayName(name)).toBe(shown);
 	});

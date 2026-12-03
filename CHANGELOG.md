@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.2
+
+- Deleting a note that a trip has a visit to now removes that visit from the trip. Each device waits 30 seconds first
+  and checks the note is still gone, so a rename that Sync delivers as delete + new file, or a note restored from the
+  trash, keeps its visit. Trips another device already cleaned up are left alone.
+- A visit whose note is already gone shows a short message with a **Remove from trip** button instead of the long error.
+- Names ending in a year and month in parentheses, like "(2026-12)", drop that ending too.
+
 ## 0.6.1
 
 - Today's events stand out in the dashboard's alert pink (#E07A9E): outline, left edge, a light pink wash and the time.

@@ -6,7 +6,7 @@ import { Frontmatter, isTrip, itemFromNote, noteKind, occurrences, splitDateTime
 import { isOutfitNote, NoteInfo, OutfitConfig } from "./outfits";
 import { NoteMatch } from "./search";
 import { PlannerSettings } from "./settings-model";
-import { extract, renamePath, update } from "./storage";
+import { extract, forgetPath, renamePath, update } from "./storage";
 
 export class TripVault {
 	constructor(
@@ -14,6 +14,8 @@ export class TripVault {
 		private readonly settings: () => PlannerSettings,
 		/** How long to let Obsidian Sync deliver other changes before acting on a rename. */
 		private readonly settleMs = 5000,
+		/** How long to wait before treating a deleted note as gone for good (Sync renames, restores from trash). */
+		private readonly deleteSettleMs = 30000,
 	) {}
 
 	frontmatter(file: TFile): Frontmatter | undefined {
@@ -165,6 +167,30 @@ export class TripVault {
 				let next: TravelData | null = null;
 				const out = update(source, data => {
 					next = renamePath(data, oldPath, file.path);
+					return next ?? data;
+				});
+				return next ? out : source;
+			});
+		}
+	}
+
+	/**
+	 * Removes visits to a note that was deleted. Like renames, every device may run this, so it waits 30 seconds, checks
+	 * the note is still gone (a rename can arrive as a delete followed by a new file, and a trashed note can come back),
+	 * then re-reads each trip from disk and only writes those that still refer to it.
+	 */
+	async onDelete(path: string): Promise<void> {
+		if (!path.endsWith(".md")) return;
+		if (this.deleteSettleMs > 0) await new Promise<void>(resolve => window.setTimeout(resolve, this.deleteSettleMs));
+		if (this.app.vault.getAbstractFileByPath(path)) return;
+		const needle = JSON.stringify(path);
+		for (const trip of this.trips()) {
+			const text = await this.app.vault.read(trip);
+			if (!text.includes(needle)) continue;
+			await this.app.vault.process(trip, source => {
+				let next: TravelData | null = null;
+				const out = update(source, data => {
+					next = forgetPath(data, path);
 					return next ?? data;
 				});
 				return next ? out : source;

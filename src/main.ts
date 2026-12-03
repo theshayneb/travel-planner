@@ -113,7 +113,11 @@ export default class TravelPlannerPlugin extends Plugin implements PlannerHost {
 		};
 		this.registerEvent(this.app.metadataCache.on("changed", file => refresh(file)));
 		this.registerEvent(this.app.vault.on("delete", file => {
-			if (file instanceof TFile) for (const p of this.planners) if (p.shown.has(file.path)) p.refreshSoon();
+			if (!(file instanceof TFile)) return;
+			for (const p of this.planners) if (p.shown.has(file.path)) p.refreshSoon();
+			this.vault.onDelete(file.path).catch((e: unknown) => {
+				new Notice(`Travel planner could not remove a deleted note from a trip: ${e instanceof Error ? e.message : String(e)}`, 8000);
+			});
 		}));
 		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
 			if (!(file instanceof TFile)) return;

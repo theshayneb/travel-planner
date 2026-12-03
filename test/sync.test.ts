@@ -110,3 +110,60 @@ describe("a linked note renamed, seen by several devices", () => {
 		expect(writes).toBe(0);
 	});
 });
+
+describe("a note used in a trip is deleted", () => {
+	const visit = (id: string, path: string) => ({ id, source: "note" as const, kind: "event" as const, category: "event", name: "Women's Night Out", path, date: "2026-12-02" });
+	const deleted = "Planning & Productivity/Travel/Women's Night Out (2026-12-02).md";
+	const trip = { path: "Trips/Reno.md", extension: "md", basename: "Reno" } as unknown as TFile;
+	let disk: string;
+	let attempts: number;
+	let exists: boolean;
+	let app: App;
+
+	beforeEach(() => {
+		vi.useFakeTimers();
+		disk = write("---\ntags: [travel]\n---\n", { version: 1, items: [visit("v1", deleted), { id: "i1", source: "inline", kind: "place", category: "food", name: "Lunch" }] });
+		attempts = 0;
+		exists = false;
+		app = {
+			vault: {
+				getMarkdownFiles: () => [trip],
+				getAbstractFileByPath: () => (exists ? {} : null),
+				read: async () => disk,
+				process: async (_f: TFile, fn: (s: string) => string) => {
+					attempts++;
+					disk = fn(disk);
+					return disk;
+				},
+			},
+			metadataCache: { getFileCache: () => ({ frontmatter: { tags: ["travel"] } }) },
+		} as unknown as App;
+	});
+	afterEach(() => vi.useRealTimers());
+
+	it("waits 30 seconds, then removes only the visits to that note", async () => {
+		const done = new TripVault(app, () => DEFAULT_SETTINGS).onDelete(deleted);
+		await vi.advanceTimersByTimeAsync(29000);
+		expect(attempts).toBe(0);
+		await vi.advanceTimersByTimeAsync(1000);
+		await done;
+		expect(extract(disk).items.map(i => i.id)).toEqual(["i1"]);
+	});
+
+	it("keeps the visit when the note comes back within the wait (Sync rename, restored from trash)", async () => {
+		const done = new TripVault(app, () => DEFAULT_SETTINGS).onDelete(deleted);
+		exists = true;
+		await vi.advanceTimersByTimeAsync(30000);
+		await done;
+		expect(attempts).toBe(0);
+		expect(extract(disk).items).toHaveLength(2);
+	});
+
+	it("does nothing when another device already removed it", async () => {
+		disk = write("---\ntags: [travel]\n---\n", { version: 1, items: [] });
+		const done = new TripVault(app, () => DEFAULT_SETTINGS).onDelete(deleted);
+		await vi.advanceTimersByTimeAsync(30000);
+		await done;
+		expect(attempts).toBe(0);
+	});
+});

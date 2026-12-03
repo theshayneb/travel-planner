@@ -369,7 +369,16 @@ export class Planner extends Component {
 		title.createSpan({ cls: "htp-chip", text: cat.label });
 		if (item.rating) title.createSpan({ cls: "htp-rating", text: item.rating });
 
-		if (item.missing) main.createDiv({ cls: "htp-warning", text: `The note ${item.path ?? ""} was not found. It may have been renamed outside Obsidian or deleted.` });
+		if (item.missing) {
+			// A visit whose note is gone: say so briefly and offer to take it off the trip.
+			const warn = main.createDiv({ cls: "htp-warning" });
+			warn.createSpan({ text: "Its note was deleted or moved outside Obsidian." });
+			const drop = warn.createEl("button", { cls: "htp-warning-action", text: "Remove from trip" });
+			drop.onClickEvent(e => {
+				e.stopPropagation();
+				void this.remove(item);
+			});
+		}
 		const details: [string, string | undefined][] = [
 			["map-pin", item.address],
 			["clock", item.hours],

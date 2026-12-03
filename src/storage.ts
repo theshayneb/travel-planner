@@ -150,3 +150,9 @@ export function renamePath(data: TravelData, oldPath: string, newPath: string): 
 	});
 	return changed ? { ...data, items } : null;
 }
+
+/** Removes visits to a deleted note. Returns null when nothing referred to `path`. */
+export function forgetPath(data: TravelData, path: string): TravelData | null {
+	const items = data.items.filter(i => i.source !== "note" || i.path !== path);
+	return items.length === data.items.length ? null : { ...data, items };
+}
