@@ -43,7 +43,7 @@ export interface PlannerSettings {
 	showOutfitsTab: boolean;
 	/** Show the "Look up" button (OpenStreetMap) in the add form. */
 	lookupEnabled: boolean;
-	/** Outfit card under each day of the itinerary. */
+	/** Each day's outfit in its first card, on the right. */
 	outfitsUnderDays: boolean;
 	outfitTag: string;
 	/** "tag | type | icon" lines for the small icons under an outfit. */

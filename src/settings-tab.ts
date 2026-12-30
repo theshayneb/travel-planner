@@ -80,10 +80,10 @@ export class PlannerSettingTab extends PluginSettingTab {
 			}));
 
 		const outfits = headings.add(containerEl, "outfits", "Outfits");
-		new Setting(outfits).setName("Outfit under each day").setDesc("Show each day's outfit card under its plans, and leave out the separate outfits tab.").addToggle(t => t.setValue(s.outfitsUnderDays).onChange(v => {
+		new Setting(outfits).setName("Outfit in each day").setDesc("Show each day's outfit in its first card, on the right.").addToggle(t => t.setValue(s.outfitsUnderDays).onChange(v => {
 			save({ outfitsUnderDays: v });
 		}));
-		new Setting(outfits).setName("Outfits tab").setDesc("Show the outfits in their own tab, powered by your existing base. Only used while the setting above is off.").addToggle(t => t.setValue(s.showOutfitsTab).onChange(v => {
+		new Setting(outfits).setName("Outfits tab").setDesc("Show all the trip's outfits in their own tab, powered by your existing base. Works with or without the setting above.").addToggle(t => t.setValue(s.showOutfitsTab).onChange(v => {
 			save({ showOutfitsTab: v });
 		}));
 		const outfitsMore = headings.more(outfits, "outfits");

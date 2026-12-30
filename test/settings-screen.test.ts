@@ -26,7 +26,7 @@ describe("settings screen", () => {
 		const rows = setup().page.rows();
 		expect(rows).toEqual({
 			Planner: ["Maps", "Look up places online"],
-			Outfits: ["Outfit under each day", "Outfits tab"],
+			Outfits: ["Outfit in each day", "Outfits tab"],
 			"Outfits > More": ["Outfit tag", "Outfit icons", "Outfits embed", "Outfit dates property", "Make-up type property"],
 			Weather: ["Weather", "Temperature"],
 			"Weather > More": ["Trip location property"],

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.5
+
+- The **Outfits** tab shows again alongside the outfits in each day. Before, showing outfits in each day always hid the
+  tab. The two settings are now separate, so you can have either, both or neither.
+- The setting "Outfit under each day" is now called **Outfit in each day**, since that's where it shows.
+
 ## 0.6.4
 
 - The settings page has the same layout as the owner's other plugins: every heading folds, each device remembers which

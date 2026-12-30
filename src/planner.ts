@@ -147,8 +147,8 @@ export class Planner extends Component {
 			box.createSpan({ text: `${error} Fix or remove the travel-planner-data block in the trip note; the planner will not write until it is valid.` });
 		}
 
-		// With outfit cards under each day, the separate Outfits tab is left out.
-		const tabs = this.options.tabs.filter(t => t !== "outfits" || (s.showOutfitsTab && !s.outfitsUnderDays));
+		// The Outfits tab has its own setting, separate from the outfits shown in each day.
+		const tabs = this.options.tabs.filter(t => t !== "outfits" || s.showOutfitsTab);
 		// The tab this planner shows: the one last clicked in it; for a multi-tab block in a note, the one last clicked in
 		// that block (it is redrawn whenever the note re-renders); otherwise the first tab. The full-screen view always
 		// starts on Confirmed.

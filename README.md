@@ -15,12 +15,12 @@ a standalone note later.
 
 ## What it does
 
-- **Tabs:** Confirmed · Ideas · Past (plus Outfits when outfit cards are turned off).
+- **Tabs:** Confirmed · Ideas · Outfits · Past.
   - **Confirmed:** activities dated today or later, grouped by day. Today's activities stay here all day, even after their time
     has passed. Only days with something planned are listed; each has a **+** button.
   - **Ideas:** activities with no date, grouped by category.
   - **Past:** activities dated before today.
-  - **Outfits** (only with outfit cards off): your existing `Embeds.base#TripOutfits` view, rendered unchanged.
+  - **Outfits** (can be turned off in settings): your existing `Embeds.base#TripOutfits` view, rendered unchanged.
 - **Each day's outfit.** Inside each day's first card, on the right, in the style of the outfit strip: the outfit's photo (its `Image`
   property, or the first image in the note), any other outfits that day as "+ name", and small icons for make-up,
   lockets, watch bands and manicures. Outfits and extras are found the way the strip finds them: notes tagged `outfit`
@@ -214,10 +214,10 @@ under **More** there; the tags that mark trips, places and events, and most prop
 | Property names | `Date`, `End_Date`, `Projects`, `Address`, `Geolink`, `Link`, `Phone`, `Notes`, `Image`, `Rating`, `Visits`, `Menu`, `Hours`, `Location`, `Dates`, `Sub_Type` |
 | Maps | Google Maps |
 | Look up places online | on (only runs when you tap **Look up**) |
-| Outfit under each day / outfit tag | on / `outfit` |
+| Outfit in each day / outfit tag | on / `outfit` |
 | Outfit icons | make-up eyeshadow, eyeliner 🖌️, lipstick 💄, other make-up 🎨, locket 💎, watch band ⌚, manicure 💅 |
 | Weather / temperature | on / Fahrenheit |
-| Outfits tab / embed (outfit cards off) | on / `![[Embeds.base#TripOutfits\|no-toolbar]]` |
+| Outfits tab / embed | on / `![[Embeds.base#TripOutfits\|no-toolbar]]` |
 | Folder / template for converted notes | next to the trip / none |
 
 ## Not yet implemented
