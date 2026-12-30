@@ -203,6 +203,9 @@ planner stops writing and says so, instead of guessing. Avoid editing the same t
 
 ## Settings
 
+Every heading in the settings folds, and each device remembers which ones you've folded. Settings one part rarely needs are
+under **More** there; the tags that mark trips, places and events, and most property names, are under **Advanced**.
+
 | Setting | Default |
 |---|---|
 | Trip tag / not a trip if tagged | `travel` / `event` |

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.4
+
+- The settings page has the same layout as the owner's other plugins: every heading folds, each device remembers which
+  ones you've folded, and **Expand all** and **Collapse all** are at the top. Nothing you've set changes.
+- Outfits, Weather and New notes each have their own part, with rarely needed settings under **More**. The tags that mark
+  trips, places and events, and most property names, are under **Advanced**.
+
 ## 0.6.3
 
 - The trip header (an embedded planner with `full`, and the full-screen view) has no **Open trip note** button any
