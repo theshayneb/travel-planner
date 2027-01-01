@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+
+- **Trip map.** A `travel-planner` block with `map` shows a small map of every place on the trip that has coordinates
+  (`Geolink` on linked notes and visits, coordinates on activities), zoomed to fit them all. Markers use their
+  category's colour; tapping one opens its note, or the maps app for an activity without a note. Works with `trip:`
+  (including `trip: next`). Tiles are CARTO's free OpenStreetMap maps with no API key, light or dark to match the
+  theme; they need a connection.
+
 ## 0.6.8
 
 - The Trip note's planner data block is hidden in Reading view and Live Preview (no more "Travel planner data: 1 entry"

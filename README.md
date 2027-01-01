@@ -124,6 +124,20 @@ working with the old embeds.
 **Open full-screen planner for this trip** (`hybrid-travel-planner:open-planner`) opens a larger view in its own tab.
 Like adding, it's a command, so it can sit on a Meta Bind button of your own. Each day's **+** adds to that day.
 
+### A map of the trip's places
+
+````markdown
+```travel-planner
+map
+```
+````
+
+A small map with a marker for every place on the trip that has coordinates: notes linked to the trip with a `Geolink`,
+visits, and activities with coordinates typed in. It zooms to fit them all. Markers take their category's colour;
+tapping one opens its note (or the maps app for an activity without a note). Works with `trip:` too, e.g.
+`trip: next` and `map` on a dashboard. Map tiles come from CARTO's free OpenStreetMap maps (no API key), light or
+dark to match the theme, and need a connection; offline the markers still show.
+
 ### A trip's planner in any note
 
 A `travel-planner` block can show any trip, anywhere, for example on a dashboard or a daily note:

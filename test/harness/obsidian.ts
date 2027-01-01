@@ -27,6 +27,8 @@ P.empty = function (this: HTMLElement) { while (this.firstChild) this.removeChil
 P.setText = function (this: HTMLElement, t: string) { this.textContent = t; };
 P.addClass = function (this: HTMLElement, ...c: string[]) { this.classList.add(...c); };
 P.removeClass = function (this: HTMLElement, ...c: string[]) { this.classList.remove(...c); };
+P.hasClass = function (this: HTMLElement, c: string) { return this.classList.contains(c); };
+P.setCssProps = function (this: HTMLElement, props: Record<string, string>) { for (const [k, v] of Object.entries(props)) this.style.setProperty(k, v); };
 P.toggleClass = function (this: HTMLElement, c: string, on: boolean) { this.classList.toggle(c, !!on); };
 P.getAttr = function (this: HTMLElement, k: string) { return this.getAttribute(k); };
 P.setAttr = function (this: HTMLElement, k: string, v: string) { this.setAttribute(k, v); };

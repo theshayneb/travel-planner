@@ -43,7 +43,7 @@ export default class TravelPlannerPlugin extends Plugin implements PlannerHost {
 				el.createDiv({ cls: "htp-empty", text });
 				return;
 			}
-			ctx.addChild(new EmbeddedPlanner(el, this, trip, options.tabs, options.full));
+			ctx.addChild(new EmbeddedPlanner(el, this, trip, options.tabs, options.full, options.map));
 		});
 
 		// The data block itself shows as a one-line summary instead of raw JSON.
@@ -126,6 +126,8 @@ export default class TravelPlannerPlugin extends Plugin implements PlannerHost {
 				new Notice(`Travel planner could not update a renamed note in a trip: ${e instanceof Error ? e.message : String(e)}`, 8000);
 			});
 		}));
+		// Light/dark map tiles follow the theme.
+		this.registerEvent(this.app.workspace.on("css-change", () => this.refreshAll()));
 		// Today's activities move to Past at midnight without reopening the note.
 		this.registerInterval(window.setInterval(() => this.refreshAllIfNewDay(), 60_000));
 	}
@@ -239,9 +241,9 @@ export default class TravelPlannerPlugin extends Plugin implements PlannerHost {
 class EmbeddedPlanner extends MarkdownRenderChild {
 	private planner: Planner;
 
-	constructor(el: HTMLElement, private readonly plugin: TravelPlannerPlugin, trip: TFile, tabs: TabId[], full: boolean) {
+	constructor(el: HTMLElement, private readonly plugin: TravelPlannerPlugin, trip: TFile, tabs: TabId[], full: boolean, map = false) {
 		super(el);
-		this.planner = new Planner(plugin, el.createDiv(), trip, { tabs, header: full, padded: false });
+		this.planner = new Planner(plugin, el.createDiv(), trip, { tabs, header: full, padded: false, map });
 	}
 
 	onload(): void {

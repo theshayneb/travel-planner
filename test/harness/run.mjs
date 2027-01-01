@@ -39,6 +39,8 @@ const shots = [
 	["phone-add-modal-picked-dark", 412, "tab=confirmed&modal=1&type=sam&pick=1", true],
 	["column-confirmed-in-callout", 560, "tab=confirmed&tabs=confirmed&callout=1", false],
 	["embedded-full-in-note", 640, "tab=confirmed&embedfull=1&callout=1", true],
+	["trip-map-column", 560, "tab=confirmed&map=1&callout=1", false],
+	["trip-map-phone-dark", 412, "tab=confirmed&map=1", true],
 	["desktop-full-confirmed", 1000, "tab=confirmed&full=1", false],
 	["desktop-full-confirmed-dark", 1000, "tab=confirmed&full=1", true],
 ];
@@ -46,6 +48,13 @@ const errors = [];
 for (const [name, width, query, dark] of shots) {
 	const p = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 2 });
 	p.on("pageerror", e => errors.push(`${name}: ${e.message}`));
+	// Map tiles can't be fetched here: answer with a plain grid tile showing its coordinates.
+	await p.route(/basemaps\.cartocdn\.com/, route => {
+		const m = /\/(light_all|dark_all)\/(\d+)\/(\d+)\/(\d+)\.png/.exec(route.request().url()) ?? [];
+		const dark = m[1] === "dark_all";
+		const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="${dark ? "#2b2d31" : "#eef0f2"}" stroke="${dark ? "#3c3f45" : "#d4d8dd"}"/><text x="8" y="20" font-size="11" fill="${dark ? "#6b7078" : "#9aa1a9"}" font-family="sans-serif">tile ${m[2]}/${m[3]}/${m[4]}</text></svg>`;
+		return route.fulfill({ contentType: "image/svg+xml", body: svg });
+	});
 	p.on("console", m => { if (m.type() === "error") errors.push(`${name}: ${m.text()}`); });
 	await p.goto(`file://${page}?${query}`);
 	if (dark) await p.evaluate(() => document.body.classList.add("theme-dark"));

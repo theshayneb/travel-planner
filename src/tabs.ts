@@ -13,8 +13,10 @@ export interface BlockOptions {
 	tabs: TabId[];
 	/** Which trip: a link or name (`[[No Doubt in Las Vegas]]`), `next`, or undefined for the note the block is in. */
 	trip?: string;
-	/** The full-screen layout: trip title, dates and an "Open trip note" button above the tabs. */
+	/** The full-screen layout: trip title and dates above the tabs. */
 	full: boolean;
+	/** Only the map of the trip's places. */
+	map: boolean;
 }
 
 /**
@@ -27,6 +29,7 @@ export interface BlockOptions {
 export function parseBlock(source: string): BlockOptions {
 	let trip: string | undefined;
 	let full = false;
+	let map = false;
 	const rest: string[] = [];
 	for (const raw of source.split(/\r?\n/)) {
 		const line = raw.trim();
@@ -37,9 +40,10 @@ export function parseBlock(source: string): BlockOptions {
 		}
 		const words = line.toLowerCase().replace(/^(view|tabs?)\s*:/, "").split(/[\s,]+/).filter(Boolean);
 		if (words.includes("full")) full = true;
-		rest.push(words.filter(w => w !== "full").join(" "));
+		if (words.includes("map")) map = true;
+		rest.push(words.filter(w => w !== "full" && w !== "map").join(" "));
 	}
-	return { tabs: parseTabs(rest.join("\n")), trip, full };
+	return { tabs: parseTabs(rest.join("\n")), trip, full, map };
 }
 
 /** "[[Trip|alias]]", "[[Trip]]" or "Trip" → "Trip" (the link path to resolve). */

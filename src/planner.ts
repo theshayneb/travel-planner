@@ -6,7 +6,7 @@ import { mapsUrl } from "./maps";
 import { categoryOf, DisplayItem, newId, TravelData, TravelItem } from "./model";
 import { ActivityModal } from "./modals/activity";
 import { confirm } from "./modals/confirm";
-import { displayName, splitDateTime } from "./notes";
+import { displayName, parseCoords, splitDateTime } from "./notes";
 import { PlannerSettings } from "./settings-model";
 import { addItem, removeItem, replaceItem } from "./storage";
 import { matchNotes, NoteMatch } from "./search";
@@ -14,6 +14,7 @@ import { collectOutfits, DayOutfits, parseExtras } from "./outfits";
 import { TabId } from "./tabs";
 import { DayWeather, weatherIcon } from "./weather";
 import { WeatherService } from "./weather-service";
+import { ATTRIBUTION, layoutMap } from "./trip-map";
 import { TripVault } from "./vault";
 
 const TAB_LABELS: Record<TabId, string> = { confirmed: "Confirmed", ideas: "Ideas", outfits: "Outfits", past: "Past" };
@@ -34,6 +35,8 @@ export interface PlannerOptions {
 	header: boolean;
 	/** The full-screen view's own padding and width limit (not for a planner embedded in a note). */
 	padded?: boolean;
+	/** Show only the map of the trip's places (a `travel-planner` block with `map`). */
+	map?: boolean;
 }
 
 export class Planner extends Component {
@@ -146,6 +149,10 @@ export class Planner extends Component {
 			setIcon(box.createSpan({ cls: "htp-error-icon" }), "triangle-alert");
 			box.createSpan({ text: `${error} Fix or remove the travel-planner-data block in the trip note; the planner will not write until it is valid.` });
 		}
+		if (this.options.map) {
+			this.drawTripMap(el, items);
+			return;
+		}
 
 		// The Outfits tab has its own setting, separate from the outfits shown in each day.
 		const tabs = this.options.tabs.filter(t => t !== "outfits" || s.showOutfitsTab);
@@ -185,6 +192,51 @@ export class Planner extends Component {
 			}
 		}
 		show(active);
+	}
+
+	/**
+	 * A small map of every place on the trip that has coordinates (`Geolink`, or coordinates typed into an activity),
+	 * fitted to show them all. Tapping a marker opens its note, or the maps app for an activity without one.
+	 */
+	private drawTripMap(el: HTMLElement, items: DisplayItem[]): void {
+		const places = new Map<string, { item: DisplayItem; at: [number, number] }>();
+		for (const item of items) {
+			const at = parseCoords(item.coords);
+			if (!at) continue;
+			const key = item.path ?? item.id;
+			if (!places.has(key)) places.set(key, { item, at });
+		}
+		const card = el.createDiv({ cls: "htp-map" });
+		const list = [...places.values()];
+		const dark = el.ownerDocument.body.hasClass("theme-dark");
+		const layout = layoutMap(list.map(p => p.at), { width: 640, height: 320, style: dark ? "dark" : "light" });
+		if (!layout) {
+			card.addClass("is-empty");
+			card.createDiv({ cls: "htp-map-empty", text: "No places on this trip have coordinates yet. Add a Geolink to a place note to see it here." });
+			return;
+		}
+		const canvas = card.createDiv({ cls: "htp-map-canvas" });
+		for (const t of layout.tiles) {
+			const img = canvas.createEl("img", { cls: "htp-map-tile", attr: { src: t.url, alt: "", loading: "lazy", draggable: "false" } });
+			img.setCssProps({ "--htp-left": `${t.left}%`, "--htp-top": `${t.top}%`, "--htp-w": `${t.width}%`, "--htp-h": `${t.height}%` });
+		}
+		list.forEach(({ item }, i) => {
+			const pos = layout.points[i];
+			const name = displayName(item.name);
+			const cat = categoryOf(item.category, item.kind);
+			const marker = canvas.createEl("button", { cls: `htp-map-marker htp-family-${cat.family}`, attr: { "aria-label": name, title: name } });
+			marker.setCssProps({ "--htp-left": `${pos.left}%`, "--htp-top": `${pos.top}%` });
+			marker.onClickEvent(e => {
+				e.preventDefault();
+				e.stopPropagation();
+				if (item.path && !item.missing) this.openNote(item.path);
+				else {
+					const url = mapsUrl(item, this.host.getSettings().mapsProvider);
+					if (url) window.open(url);
+				}
+			});
+		});
+		card.createDiv({ cls: "htp-map-credit", text: ATTRIBUTION });
 	}
 
 	private drawHeader(el: HTMLElement, start?: string, end?: string): void {

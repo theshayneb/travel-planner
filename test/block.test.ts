@@ -4,8 +4,8 @@ import { linkPath, parseBlock } from "../src/tabs";
 
 describe("travel-planner block options", () => {
 	it("keeps working for blocks inside the trip note", () => {
-		expect(parseBlock("confirmed")).toEqual({ tabs: ["confirmed"], trip: undefined, full: false });
-		expect(parseBlock("")).toEqual({ tabs: ["confirmed", "ideas", "outfits", "past"], trip: undefined, full: false });
+		expect(parseBlock("confirmed")).toEqual({ tabs: ["confirmed"], trip: undefined, full: false, map: false });
+		expect(parseBlock("")).toEqual({ tabs: ["confirmed", "ideas", "outfits", "past"], trip: undefined, full: false, map: false });
 	});
 
 	it("reads another trip, the full layout and tabs, one per line", () => {
@@ -13,8 +13,9 @@ describe("travel-planner block options", () => {
 			tabs: ["confirmed", "ideas", "outfits", "past"],
 			trip: "[[No Doubt in Las Vegas]]",
 			full: true,
+			map: false,
 		});
-		expect(parseBlock("trip: next\nfull\nconfirmed, past")).toEqual({ tabs: ["confirmed", "past"], trip: "next", full: true });
+		expect(parseBlock("trip: next\nfull\nconfirmed, past")).toEqual({ tabs: ["confirmed", "past"], trip: "next", full: true, map: false });
 		expect(parseBlock("Trip: Japan 2027\nview: full")).toMatchObject({ trip: "Japan 2027", full: true });
 	});
 
