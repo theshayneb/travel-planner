@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.6
+
+- **Add activity to this trip** now works from any note, so Meta Bind buttons that run it work wherever they are, and
+  it's always in the command palette. With a trip open it adds to that trip, as before. Elsewhere it uses the trip the
+  note links to, if it links to just one, and otherwise asks which trip (the current or next trip is listed first).
+
 ## 0.6.5
 
 - The **Outfits** tab shows again alongside the outfits in each day. Before, showing outfits in each day always hid the

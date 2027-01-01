@@ -1,4 +1,4 @@
-import { Editor, ItemView, MarkdownRenderChild, MarkdownView, Notice, Plugin, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
+import { App, Editor, FuzzySuggestModal, ItemView, MarkdownRenderChild, MarkdownView, Notice, Plugin, TFile, ViewStateResult, WorkspaceLeaf } from "obsidian";
 import { Planner, PlannerHost } from "./planner";
 import { mergeSettings, patchSettings, PlannerSettings, SettingsPatch } from "./settings-model";
 import { PlannerSettingTab } from "./settings-tab";
@@ -70,10 +70,14 @@ export default class TravelPlannerPlugin extends Plugin implements PlannerHost {
 		this.addCommand({
 			id: "add-activity",
 			name: "Add activity to this trip",
+			// Works from any note (a Meta Bind button, the palette): the open trip, else the one trip the open note
+			// links to, else it asks which trip.
 			checkCallback: checking => {
-				const file = this.activeTrip();
-				if (!file) return false;
-				if (!checking) this.addActivity(file);
+				const file = this.activeTrip() ?? this.linkedTrip();
+				if (!file && this.vault.trips().length === 0) return false;
+				if (checking) return true;
+				if (file) this.addActivity(file);
+				else new TripPickerModal(this.app, this.tripChoices(), trip => this.addActivity(trip)).open();
 				return true;
 			},
 		});
@@ -176,6 +180,24 @@ export default class TravelPlannerPlugin extends Plugin implements PlannerHost {
 		if (!markdown) return null;
 		const embedded = [...this.planners].find(p => markdown.containerEl.contains(p.el));
 		return embedded?.trip ?? null;
+	}
+
+	/** The only trip the open note links to, if it links to exactly one. */
+	private linkedTrip(): TFile | null {
+		const file = this.app.workspace.getActiveFile();
+		if (!file) return null;
+		const links = Object.keys(this.app.metadataCache.resolvedLinks[file.path] ?? {});
+		const trips = links
+			.map(path => this.app.vault.getFileByPath(path))
+			.filter((f): f is TFile => f !== null && f.extension === "md" && this.vault.isTrip(f));
+		return trips.length === 1 ? (trips[0] ?? null) : null;
+	}
+
+	/** Trips to pick from: the current or next trip first, then the rest by name. */
+	private tripChoices(): TFile[] {
+		const next = this.vault.nextTrip();
+		const rest = this.vault.trips().filter(t => t.path !== next?.path).sort((a, b) => a.basename.localeCompare(b.basename));
+		return next ? [next, ...rest] : rest;
 	}
 
 	private addActivity(trip: TFile): void {
@@ -299,5 +321,25 @@ class PlannerView extends ItemView {
 		this.addChild(this.planner);
 		this.plugin.registerPlanner(this.planner);
 		void this.planner.render();
+	}
+}
+
+/** Asks which trip to add an activity to. */
+class TripPickerModal extends FuzzySuggestModal<TFile> {
+	constructor(app: App, private readonly trips: TFile[], private readonly onPick: (trip: TFile) => void) {
+		super(app);
+		this.setPlaceholder("Add an activity to which trip?");
+	}
+
+	getItems(): TFile[] {
+		return this.trips;
+	}
+
+	getItemText(trip: TFile): string {
+		return trip.basename;
+	}
+
+	onChooseItem(trip: TFile): void {
+		this.onPick(trip);
 	}
 }
