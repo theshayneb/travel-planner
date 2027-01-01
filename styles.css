@@ -511,6 +511,12 @@
 	pointer-events: none;
 	user-select: none;
 }
+.htp-map-tile.is-missing {
+	visibility: hidden;
+}
+.htp-map-canvas.htp-map--darken .htp-map-tile {
+	filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85);
+}
 .htp-planner .htp-map-marker {
 	position: absolute;
 	left: var(--htp-left);

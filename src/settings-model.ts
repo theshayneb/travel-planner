@@ -1,4 +1,5 @@
 import { DEFAULT_EXTRAS } from "./outfits";
+import { DEFAULT_TILES } from "./trip-map";
 import { TempUnit } from "./weather";
 
 /** Plugin settings (stored by Obsidian in the plugin's data.json, which Obsidian Sync carries with vault configuration). */
@@ -50,6 +51,8 @@ export interface PlannerSettings {
 	outfitExtras: string;
 	showWeather: boolean;
 	weatherUnit: TempUnit;
+	/** Map tile address for the trip map ({z}/{x}/{y}); OpenStreetMap by default. */
+	mapTiles: string;
 }
 
 export const DEFAULT_SETTINGS: PlannerSettings = {
@@ -88,6 +91,7 @@ export const DEFAULT_SETTINGS: PlannerSettings = {
 	outfitExtras: DEFAULT_EXTRAS,
 	showWeather: true,
 	weatherUnit: "fahrenheit",
+	mapTiles: DEFAULT_TILES,
 };
 
 /** Merges saved settings over the defaults, keeping nested property names complete after upgrades. */

@@ -33,16 +33,18 @@ export function project(lat: number, lng: number, zoom: number): { x: number; y:
 	};
 }
 
-export type TileStyle = "light" | "dark";
+/** OpenStreetMap's own tiles: free, no API key. */
+export const DEFAULT_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+export const OSM_ATTRIBUTION = "© OpenStreetMap contributors";
 
-/** CARTO's free basemaps (OpenStreetMap data): no API key, light and dark versions. */
-export function tileUrl(x: number, y: number, z: number, style: TileStyle): string {
-	const sub = "abcd"[(x + y) % 4];
-	const name = style === "dark" ? "dark_all" : "light_all";
-	return `https://${sub}.basemaps.cartocdn.com/${name}/${z}/${x}/${y}.png`;
+/** Fills a tile address template: {z}, {x}, {y}, and {s} (a, b or c) for providers that spread load over servers. */
+export function tileUrl(template: string, x: number, y: number, z: number): string {
+	return template
+		.replace(/\{z\}/g, String(z))
+		.replace(/\{x\}/g, String(x))
+		.replace(/\{y\}/g, String(y))
+		.replace(/\{s\}/g, "abc"[(x + y) % 3]);
 }
-
-export const ATTRIBUTION = "© OpenStreetMap contributors © CARTO";
 
 export interface LayoutOptions {
 	width: number;
@@ -52,7 +54,8 @@ export interface LayoutOptions {
 	/** Zoom used for a single place (and the most zoomed-in ever used). */
 	maxZoom?: number;
 	minZoom?: number;
-	style?: TileStyle;
+	/** Tile address template; OpenStreetMap by default. */
+	tiles?: string;
 }
 
 /** Fits every point on a `width`×`height` canvas. Null when there are no points. */
@@ -88,7 +91,7 @@ export function layoutMap(points: [number, number][], opts: LayoutOptions): MapL
 		for (let tx = Math.floor(originX / TILE); tx <= Math.floor((originX + width) / TILE); tx++) {
 			const wrapped = ((tx % count) + count) % count;
 			tiles.push({
-				url: tileUrl(wrapped, ty, zoom, opts.style ?? "light"),
+				url: tileUrl(opts.tiles || DEFAULT_TILES, wrapped, ty, zoom),
 				left: ((tx * TILE - originX) / width) * 100,
 				top: ((ty * TILE - originY) / height) * 100,
 				width: (TILE / width) * 100,

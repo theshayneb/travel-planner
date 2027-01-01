@@ -14,7 +14,8 @@ import { collectOutfits, DayOutfits, parseExtras } from "./outfits";
 import { TabId } from "./tabs";
 import { DayWeather, weatherIcon } from "./weather";
 import { WeatherService } from "./weather-service";
-import { ATTRIBUTION, layoutMap } from "./trip-map";
+import { DEFAULT_TILES, layoutMap, OSM_ATTRIBUTION } from "./trip-map";
+import { loadTile } from "./tile-loader";
 import { TripVault } from "./vault";
 
 const TAB_LABELS: Record<TabId, string> = { confirmed: "Confirmed", ideas: "Ideas", outfits: "Outfits", past: "Past" };
@@ -208,17 +209,23 @@ export class Planner extends Component {
 		}
 		const card = el.createDiv({ cls: "htp-map" });
 		const list = [...places.values()];
-		const dark = el.ownerDocument.body.hasClass("theme-dark");
-		const layout = layoutMap(list.map(p => p.at), { width: 640, height: 320, style: dark ? "dark" : "light" });
+		const tiles = this.host.getSettings().mapTiles.trim() || DEFAULT_TILES;
+		const layout = layoutMap(list.map(p => p.at), { width: 640, height: 320, tiles });
 		if (!layout) {
 			card.addClass("is-empty");
 			card.createDiv({ cls: "htp-map-empty", text: "No places on this trip have coordinates yet. Add a Geolink to a place note to see it here." });
 			return;
 		}
 		const canvas = card.createDiv({ cls: "htp-map-canvas" });
+		// OpenStreetMap has no dark map: darken it in dark themes.
+		canvas.toggleClass("htp-map--darken", tiles === DEFAULT_TILES && el.ownerDocument.body.hasClass("theme-dark"));
 		for (const t of layout.tiles) {
-			const img = canvas.createEl("img", { cls: "htp-map-tile", attr: { src: t.url, alt: "", loading: "lazy", draggable: "false" } });
+			const img = canvas.createEl("img", { cls: "htp-map-tile", attr: { alt: "", draggable: "false" } });
 			img.setCssProps({ "--htp-left": `${t.left}%`, "--htp-top": `${t.top}%`, "--htp-w": `${t.width}%`, "--htp-h": `${t.height}%` });
+			void loadTile(t.url).then(src => {
+				if (src) img.setAttr("src", src);
+				else img.addClass("is-missing");
+			});
 		}
 		list.forEach(({ item }, i) => {
 			const pos = layout.points[i];
@@ -236,7 +243,7 @@ export class Planner extends Component {
 				}
 			});
 		});
-		card.createDiv({ cls: "htp-map-credit", text: ATTRIBUTION });
+		card.createDiv({ cls: "htp-map-credit", text: OSM_ATTRIBUTION });
 	}
 
 	private drawHeader(el: HTMLElement, start?: string, end?: string): void {

@@ -6,7 +6,7 @@ import { DisplayItem, TravelData } from "../src/model";
 import { Planner, PlannerHost } from "../src/planner";
 import { DEFAULT_SETTINGS } from "../src/settings-model";
 import { parseBlock } from "../src/tabs";
-import { layoutMap, project, tileUrl } from "../src/trip-map";
+import { DEFAULT_TILES, layoutMap, project, tileUrl } from "../src/trip-map";
 import { TripVault } from "../src/vault";
 
 // Ticonderoga, NY and nearby places, as in the vault.
@@ -45,11 +45,13 @@ describe("fitting the trip's places on the map", () => {
 		expect(Math.min(...tiles.map(t => t.top))).toBeLessThanOrEqual(0);
 		expect(Math.max(...tiles.map(t => t.left + t.width))).toBeGreaterThanOrEqual(100);
 		expect(Math.max(...tiles.map(t => t.top + t.height))).toBeGreaterThanOrEqual(100);
-		expect(tiles[0].url).toMatch(/^https:\/\/[abcd]\.basemaps\.cartocdn\.com\/light_all\/\d+\/\d+\/\d+\.png$/);
+		expect(tiles[0].url).toMatch(/^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/);
 	});
 
-	it("has dark tiles for dark themes, and nothing to draw without places", () => {
-		expect(tileUrl(1, 2, 3, "dark")).toContain("/dark_all/3/1/2.png");
+	it("uses OpenStreetMap without a key by default, or another provider's address", () => {
+		expect(tileUrl(DEFAULT_TILES, 1, 2, 3)).toBe("https://tile.openstreetmap.org/3/1/2.png");
+		expect(tileUrl("https://{s}.example.org/{z}/{x}/{y}.png?k=1", 1, 2, 3)).toBe("https://a.example.org/3/1/2.png?k=1");
+		expect(layoutMap([FORT], { ...opts, tiles: "https://maps.example/{z}/{x}/{y}" })?.tiles[0].url).toMatch(/^https:\/\/maps\.example\/15\//);
 		expect(layoutMap([], opts)).toBeNull();
 	});
 });
@@ -98,5 +100,34 @@ describe("the map block", () => {
 		expect(el.querySelector(".htp-tabs")).toBeNull();
 		markers[1].click();
 		expect(opened).toEqual(["Places/Star Trek Tour.md"]);
+	});
+
+	it("darkens OpenStreetMap's light map in dark themes only", async () => {
+		const file = (path: string): TFile => Object.assign(new TFile(), { path, basename: path.replace(/^.*\//, "") });
+		const render = async () => {
+			const vault = {
+				read: async () => ({ version: 1, items: [{ id: "i", source: "inline", kind: "place", category: "sight", name: "Fort", coords: "43.84, -73.38" }] }),
+				linkedNotes: () => [],
+				noteDetails: () => null,
+				frontmatter: () => ({ tags: ["travel"] }),
+				outfitNotes: () => [],
+			} as unknown as TripVault;
+			const host = {
+				app: { vault: { getFileByPath: () => null }, workspace: { getLeaf: () => ({ openFile: async () => {} }) } },
+				vault,
+				getSettings: () => ({ ...DEFAULT_SETTINGS, showWeather: false }),
+				weather: {},
+				tabMemory: new Map(),
+			} as unknown as PlannerHost;
+			const el = document.body.createDiv();
+			const planner = new Planner(host, el, file("Trips/T.md"), { tabs: ["confirmed"], header: false, map: true });
+			planner.load();
+			await planner.render();
+			return el.querySelector(".htp-map-canvas")?.classList.contains("htp-map--darken");
+		};
+		expect(await render()).toBe(false);
+		document.body.addClass("theme-dark");
+		expect(await render()).toBe(true);
+		document.body.removeClass("theme-dark");
 	});
 });

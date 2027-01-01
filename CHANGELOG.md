@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.1
+
+- The trip map uses OpenStreetMap's own tiles, with no API key. CARTO's maps now require a key and showed
+  "API key required" across the map. The planner fetches the tiles itself, identifying the plugin as OpenStreetMap
+  asks, and darkens them in dark themes.
+- New setting **Map tiles** (Settings → Weather) for another provider's tile address, with {z}, {x} and {y}.
+
 ## 0.7.0
 
 - **Trip map.** A `travel-planner` block with `map` shows a small map of every place on the trip that has coordinates
