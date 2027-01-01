@@ -2,10 +2,11 @@ import { App, Editor, FuzzySuggestModal, ItemView, MarkdownRenderChild, Markdown
 import { Planner, PlannerHost } from "./planner";
 import { mergeSettings, patchSettings, PlannerSettings, SettingsPatch } from "./settings-model";
 import { PlannerSettingTab } from "./settings-tab";
-import { DATA_LANG, extract } from "./storage";
+import { DATA_LANG } from "./storage";
 import { ALL_TABS, linkPath, parseBlock, TabId } from "./tabs";
 import { plannerBlockChanges } from "./template";
 import { TripVault } from "./vault";
+import { renderDataBlock } from "./data-block";
 import { isOutfitNote, parseExtras } from "./outfits";
 import { WeatherService } from "./weather-service";
 
@@ -46,16 +47,8 @@ export default class TravelPlannerPlugin extends Plugin implements PlannerHost {
 		});
 
 		// The data block itself shows as a one-line summary instead of raw JSON.
-		this.registerMarkdownCodeBlockProcessor(DATA_LANG, (source, el) => {
-			const chip = el.createDiv({ cls: "htp-data-chip" });
-			try {
-				const n = extract("```" + DATA_LANG + "\n" + source.replace(/\n$/, "") + "\n```").items.length;
-				chip.setText(`Travel planner data: ${n} ${n === 1 ? "entry" : "entries"}. Edit it from the planner.`);
-			} catch (e) {
-				chip.addClass("htp-data-chip--error");
-				chip.setText(e instanceof Error ? e.message : String(e));
-			}
-		});
+		// The data block is hidden unless it's damaged (then it shows the error).
+		this.registerMarkdownCodeBlockProcessor(DATA_LANG, (source, el) => renderDataBlock(source, el));
 
 		this.addCommand({
 			id: "open-planner",

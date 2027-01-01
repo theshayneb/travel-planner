@@ -503,6 +503,13 @@
 	color: var(--text-error);
 	display: inline-flex;
 }
+/* The data block is only storage: hidden in Reading view, and in Live Preview together with its code-block frame. */
+.htp-data-hidden,
+.markdown-rendered .block-language-travel-planner-data.htp-data-hidden,
+.cm-embed-block:has(> .htp-data-hidden),
+.cm-preview-code-block:has(.htp-data-hidden) {
+	display: none;
+}
 .htp-data-chip {
 	font-size: var(--font-ui-smaller);
 	color: var(--text-faint);

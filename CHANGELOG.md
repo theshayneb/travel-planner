@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.8
+
+- The Trip note's planner data block is hidden in Reading view and Live Preview (no more "Travel planner data: 1 entry"
+  line). It's still in the note, where it syncs, and Source mode shows it. If it's ever damaged, the error still shows.
+
 ## 0.6.7
 
 - An event note added to a trip now shows on its own **Date**, under **Confirmed** (or **Past**), instead of under
