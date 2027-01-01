@@ -43,6 +43,20 @@ describe("merging", () => {
 		expect(out[0].date).toBeUndefined();
 	});
 
+	it("gives an undated visit to an event the event note's date", () => {
+		const party = legacy({ path: "Events/Party.md", name: "Party", kind: "event", date: "2027-06-17", time: "00:00" });
+		const out = mergeItems([inline({ id: "v", source: "note", kind: "event", path: party.path })], [party], () => party);
+		expect(out).toHaveLength(1);
+		expect(out[0]).toMatchObject({ date: "2027-06-17", time: "00:00" });
+		expect(bucketOf(out[0].date, "2027-01-01")).toBe("confirmed");
+	});
+
+	it("keeps a visit's own date for an event", () => {
+		const party = legacy({ path: "Events/Party.md", name: "Party", kind: "event", date: "2027-06-17" });
+		const out = mergeItems([inline({ id: "v", source: "note", kind: "event", path: party.path, date: "2027-06-18" })], [], () => party);
+		expect(out[0].date).toBe("2027-06-18");
+	});
+
 	it("flags visits whose note is gone", () => {
 		const out = mergeItems([inline({ id: "v", source: "note", path: "Gone.md", name: "Gone" })], [], () => null);
 		expect(out[0]).toMatchObject({ name: "Gone", missing: true });

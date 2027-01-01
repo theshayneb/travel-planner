@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.7
+
+- An event note added to a trip now shows on its own **Date**, under **Confirmed** (or **Past**), instead of under
+  **Ideas**. Before, an event added without a date in the add form was kept as an idea even when its note had a date.
+  A date you give the activity itself still wins. Places added without a date stay ideas, as before.
+
 ## 0.6.6
 
 - **Add activity to this trip** now works from any note, so Meta Bind buttons that run it work wherever they are, and

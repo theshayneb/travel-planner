@@ -18,7 +18,8 @@ export function bucketOf(date: string | undefined, today: string): Bucket {
 /**
  * One list for the Trip:
  * - inline entries as they are;
- * - visits to notes, with the note's permanent details and the visit's own date/time;
+ * - visits to notes, with the note's permanent details and the visit's own date/time (an undated visit to an event
+ *   takes the event note's date);
  * - linked legacy notes, unless a visit already refers to the same file (no duplicate cards).
  */
 export function mergeItems(stored: TravelItem[], legacy: DisplayItem[], noteDetails: (path: string) => DisplayItem | null): DisplayItem[] {
@@ -28,17 +29,22 @@ export function mergeItems(stored: TravelItem[], legacy: DisplayItem[], noteDeta
 		if (item.source === "note" && item.path) {
 			visited.add(item.path);
 			const note = noteDetails(item.path);
+			// An event happens when its note says: a visit to it without a date of its own takes the note's date.
+			// (A place visit without a date stays an idea: a place has no one date.)
+			const when = !item.date && note?.kind === "event" && note.date
+				? { date: note.date, time: note.time, endDate: note.endDate, endTime: note.endTime }
+				: item;
 			const visit: DisplayItem = {
 				...(note ?? {}),
 				...pickVisit(item),
 				name: note?.name ?? item.name,
 				kind: note?.kind ?? item.kind,
 				category: note?.category ?? item.category,
-				// The visit decides when; the note only supplies permanent details.
-				date: item.date,
-				time: item.time,
-				endDate: item.endDate,
-				endTime: item.endTime ?? (note && item.date === note.date ? note.endTime : undefined),
+				// The visit decides when (or, for an undated visit to an event, the event's note).
+				date: when.date,
+				time: when.time,
+				endDate: when.endDate,
+				endTime: when.endTime ?? (note && when.date === note.date ? note.endTime : undefined),
 				origin: "visit",
 				missing: note ? undefined : true,
 			};
