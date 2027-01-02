@@ -6,7 +6,7 @@ import { DisplayItem, TravelData } from "../src/model";
 import { Planner, PlannerHost } from "../src/planner";
 import { DEFAULT_SETTINGS } from "../src/settings-model";
 import { parseBlock } from "../src/tabs";
-import { DEFAULT_TILES, detailFor, layoutMap, project, tileUrl } from "../src/trip-map";
+import { DEFAULT_TILES, detailFor, fitView, layoutMap, layoutView, panView, project, tileUrl, zoomView } from "../src/trip-map";
 import { TripVault } from "../src/vault";
 
 // Ticonderoga, NY and nearby places, as in the vault.
@@ -62,6 +62,32 @@ describe("fitting the trip's places on the map", () => {
 		const tiles = sharp?.tiles ?? [];
 		expect(Math.max(...tiles.map(t => t.left + t.width))).toBeGreaterThanOrEqual(100);
 		expect(Math.max(...tiles.map(t => t.top + t.height))).toBeGreaterThanOrEqual(100);
+	});
+
+	it("zooms around a point and pans with a drag", () => {
+		const fit = fitView([FORT, LAKE_GEORGE], opts);
+		if (!fit) throw new Error("no view");
+		const before = layoutView([FORT, LAKE_GEORGE], fit, opts).points[0];
+		const ax = (before.left / 100) * 640;
+		const ay = (before.top / 100) * 320;
+		// Zooming in around the fort keeps the fort where it was, a level deeper.
+		const zoomed = zoomView(fit, 1, ax, ay, 640, 320);
+		expect(zoomed.zoom).toBe(fit.zoom + 1);
+		const after = layoutView([FORT, LAKE_GEORGE], zoomed, opts).points[0];
+		expect(after.left).toBeCloseTo(before.left, 6);
+		expect(after.top).toBeCloseTo(before.top, 6);
+		// Out again comes back to the same view.
+		const back = zoomView(zoomed, -1, ax, ay, 640, 320);
+		expect(back.x).toBeCloseTo(fit.x, 6);
+		expect(back.y).toBeCloseTo(fit.y, 6);
+		// Zoom stays in range.
+		expect(zoomView({ ...fit, zoom: 18 }, 1, 0, 0, 640, 320).zoom).toBe(18);
+		expect(zoomView({ ...fit, zoom: 2 }, -1, 0, 0, 640, 320).zoom).toBe(2);
+		// Dragging right by 64 px (10% of the width) moves every marker right by 10%.
+		const panned = layoutView([FORT, LAKE_GEORGE], panView(fit, 64, 0), opts).points[0];
+		expect(panned.left).toBeCloseTo(before.left + 10, 6);
+		// layoutMap is still the fitted view.
+		expect(layoutMap([FORT, LAKE_GEORGE], opts)?.points[0]).toEqual(before);
 	});
 
 	it("uses OpenStreetMap without a key by default, or another provider's address", () => {
@@ -145,6 +171,28 @@ describe("the map block", () => {
 			return el.querySelector(".htp-map-canvas")?.classList.contains("htp-map--darken");
 		};
 		expect(await render()).toBe(false);
+		// Zoom buttons and Ctrl+wheel redraw the map a level deeper; "Show all places" goes back.
+		const canvas = document.body.lastElementChild?.querySelector(".htp-map-canvas") as HTMLElement;
+		const frame = () => new Promise(r => window.requestAnimationFrame(() => r(null)));
+		const labels = [...canvas.querySelectorAll(".htp-map-control")].map(b => b.getAttribute("aria-label"));
+		expect(labels).toEqual(["Zoom in", "Zoom out", "Show all places"]);
+		const zoomed = () => canvas.classList.contains("is-zoomed");
+		(canvas.querySelector('[aria-label="Zoom in"]') as HTMLElement).click();
+		await frame();
+		expect(zoomed()).toBe(true);
+		(canvas.querySelector('[aria-label="Show all places"]') as HTMLElement).click();
+		await frame();
+		expect(zoomed()).toBe(false);
+		const plainWheel = new WheelEvent("wheel", { deltaY: -100, cancelable: true });
+		canvas.dispatchEvent(plainWheel);
+		await frame();
+		expect(plainWheel.defaultPrevented).toBe(false); // a plain wheel scrolls the note
+		expect(zoomed()).toBe(false);
+		const ctrlWheel = new WheelEvent("wheel", { deltaY: -100, ctrlKey: true, cancelable: true });
+		canvas.dispatchEvent(ctrlWheel);
+		await frame();
+		expect(ctrlWheel.defaultPrevented).toBe(true);
+		expect(zoomed()).toBe(true);
 		document.body.addClass("theme-dark");
 		expect(await render()).toBe(true);
 		document.body.removeClass("theme-dark");

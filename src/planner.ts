@@ -14,7 +14,7 @@ import { collectOutfits, DayOutfits, parseExtras } from "./outfits";
 import { TabId } from "./tabs";
 import { DayWeather, weatherIcon } from "./weather";
 import { WeatherService } from "./weather-service";
-import { DEFAULT_TILES, detailFor, layoutMap, OSM_ATTRIBUTION } from "./trip-map";
+import { DEFAULT_TILES, detailFor, fitView, layoutView, MapView, OSM_ATTRIBUTION, panView, zoomView } from "./trip-map";
 import { loadTile } from "./tile-loader";
 import { TripVault } from "./vault";
 
@@ -54,6 +54,8 @@ export class Planner extends Component {
 	private outfitsByDay = new Map<string, DayOutfits>();
 	/** Weather by day for the trip's Location, when known. */
 	private weatherByDay: Record<string, DayWeather> | null = null;
+	/** The trip map's view after zooming or dragging; null while it shows all the places. */
+	private mapView: MapView | null = null;
 	private listening = false;
 
 	constructor(
@@ -209,46 +211,127 @@ export class Planner extends Component {
 		}
 		const card = el.createDiv({ cls: "htp-map" });
 		const list = [...places.values()];
+		const points = list.map(p => p.at);
 		const tiles = this.host.getSettings().mapTiles.trim() || DEFAULT_TILES;
 		// Sharp tiles for how big the map really is on this screen (the card is drawn before it's shown, so a pane
 		// that hasn't been laid out yet counts as a wide desktop pane).
 		const shown = card.clientWidth || el.clientWidth || 900;
-		const detail = detailFor(shown, el.ownerDocument.defaultView?.devicePixelRatio ?? 1, 640);
-		const layout = layoutMap(list.map(p => p.at), { width: 640, height: 320, tiles, detail });
-		if (!layout) {
+		const detail = detailFor(shown, el.ownerDocument.defaultView?.devicePixelRatio ?? 1, MAP_W);
+		const opts = { width: MAP_W, height: MAP_H, tiles, detail };
+		const fit = fitView(points, opts);
+		if (!fit) {
 			card.addClass("is-empty");
 			card.createDiv({ cls: "htp-map-empty", text: "No places on this trip have coordinates yet. Add a Geolink to a place note to see it here." });
 			return;
 		}
+		// Keep a zoomed or moved map where it was when the planner redraws (e.g. after Sync).
+		let view = this.mapView ?? fit;
 		const canvas = card.createDiv({ cls: "htp-map-canvas" });
 		// OpenStreetMap has no dark map: darken it in dark themes.
 		canvas.toggleClass("htp-map--darken", tiles === DEFAULT_TILES && el.ownerDocument.body.hasClass("theme-dark"));
-		for (const t of layout.tiles) {
-			const img = canvas.createEl("img", { cls: "htp-map-tile", attr: { alt: "", draggable: "false" } });
-			img.setCssProps({ "--htp-left": `${t.left}%`, "--htp-top": `${t.top}%`, "--htp-w": `${t.width}%`, "--htp-h": `${t.height}%` });
-			void loadTile(t.url).then(src => {
-				if (src) img.setAttr("src", src);
-				else img.addClass("is-missing");
+		const layer = canvas.createDiv({ cls: "htp-map-layer" });
+
+		const paint = () => {
+			layer.empty();
+			const layout = layoutView(points, view, opts);
+			for (const t of layout.tiles) {
+				const img = layer.createEl("img", { cls: "htp-map-tile", attr: { alt: "", draggable: "false" } });
+				img.setCssProps({ "--htp-left": `${t.left}%`, "--htp-top": `${t.top}%`, "--htp-w": `${t.width}%`, "--htp-h": `${t.height}%` });
+				void loadTile(t.url).then(src => {
+					if (src) img.setAttr("src", src);
+					else img.addClass("is-missing");
+				});
+			}
+			list.forEach(({ item }, i) => {
+				const pos = layout.points[i];
+				if (pos.left < -5 || pos.left > 105 || pos.top < -10 || pos.top > 110) return;
+				const name = displayName(item.name);
+				const cat = categoryOf(item.category, item.kind);
+				const marker = layer.createEl("button", { cls: `htp-map-marker htp-family-${cat.family}`, attr: { "aria-label": name, title: name } });
+				// The category's icon on its colour, like the cards.
+				setIcon(marker, cat.icon);
+				marker.setCssProps({ "--htp-left": `${pos.left}%`, "--htp-top": `${pos.top}%` });
+				marker.onClickEvent(e => {
+					e.preventDefault();
+					e.stopPropagation();
+					if (item.path && !item.missing) this.openNote(item.path);
+					else {
+						const url = mapsUrl(item, this.host.getSettings().mapsProvider);
+						if (url) window.open(url);
+					}
+				});
 			});
-		}
-		list.forEach(({ item }, i) => {
-			const pos = layout.points[i];
-			const name = displayName(item.name);
-			const cat = categoryOf(item.category, item.kind);
-			const marker = canvas.createEl("button", { cls: `htp-map-marker htp-family-${cat.family}`, attr: { "aria-label": name, title: name } });
-			// The category's icon on its colour, like the cards.
-			setIcon(marker, cat.icon);
-			marker.setCssProps({ "--htp-left": `${pos.left}%`, "--htp-top": `${pos.top}%` });
-			marker.onClickEvent(e => {
+			// Zoomed in past the fitted view: one-finger drags pan the map instead of scrolling the page.
+			canvas.toggleClass("is-zoomed", view.zoom > fit.zoom);
+		};
+		let queued = false;
+		const update = (next: MapView) => {
+			view = next;
+			this.mapView = next.zoom === fit.zoom && next.x === fit.x && next.y === fit.y ? null : next;
+			if (queued) return;
+			queued = true;
+			window.requestAnimationFrame(() => {
+				queued = false;
+				paint();
+			});
+		};
+		/** A pointer position in canvas pixels (the canvas is drawn at MAP_W × MAP_H and scaled to the card). */
+		const at = (e: MouseEvent): [number, number] => {
+			const r = canvas.getBoundingClientRect();
+			return [((e.clientX - r.left) * MAP_W) / (r.width || MAP_W), ((e.clientY - r.top) * MAP_H) / (r.height || MAP_H)];
+		};
+
+		// Zoom buttons: in, out, and back to all the trip's places.
+		const controls = canvas.createDiv({ cls: "htp-map-controls" });
+		const control = (icon: string, label: string, run: () => void) => {
+			const b = controls.createEl("button", { cls: "htp-map-control", attr: { "aria-label": label, title: label } });
+			setIcon(b, icon);
+			b.onClickEvent(e => {
 				e.preventDefault();
 				e.stopPropagation();
-				if (item.path && !item.missing) this.openNote(item.path);
-				else {
-					const url = mapsUrl(item, this.host.getSettings().mapsProvider);
-					if (url) window.open(url);
-				}
+				run();
 			});
+		};
+		control("plus", "Zoom in", () => update(zoomView(view, 1, MAP_W / 2, MAP_H / 2, MAP_W, MAP_H)));
+		control("minus", "Zoom out", () => update(zoomView(view, -1, MAP_W / 2, MAP_H / 2, MAP_W, MAP_H)));
+		control("locate-fixed", "Show all places", () => update(fit));
+
+		// Ctrl (⌘ on Mac) + wheel, and trackpad pinch, zoom around the pointer. A plain wheel still scrolls the note.
+		let wheel = 0;
+		this.registerDomEvent(canvas, "wheel", (e: WheelEvent) => {
+			if (!e.ctrlKey && !e.metaKey) return;
+			e.preventDefault();
+			wheel += e.deltaY;
+			if (Math.abs(wheel) < 40) return;
+			const [x, y] = at(e);
+			update(zoomView(view, wheel < 0 ? 1 : -1, x, y, MAP_W, MAP_H));
+			wheel = 0;
+		}, { passive: false });
+
+		// Drag to pan (mouse always; touch once zoomed in, see .is-zoomed).
+		let drag: { id: number; x: number; y: number; start: MapView } | null = null;
+		this.registerDomEvent(canvas, "pointerdown", (e: PointerEvent) => {
+			if ((e.target as HTMLElement).closest("button")) return;
+			if (e.pointerType === "touch" && view.zoom <= fit.zoom) return;
+			const [x, y] = at(e);
+			drag = { id: e.pointerId, x, y, start: view };
+			canvas.setPointerCapture?.(e.pointerId);
+			canvas.addClass("is-dragging");
 		});
+		this.registerDomEvent(canvas, "pointermove", (e: PointerEvent) => {
+			if (!drag || e.pointerId !== drag.id) return;
+			const [x, y] = at(e);
+			update(panView(drag.start, x - drag.x, y - drag.y));
+		});
+		const stop = (e: PointerEvent) => {
+			if (!drag || e.pointerId !== drag.id) return;
+			drag = null;
+			canvas.removeClass("is-dragging");
+		};
+		this.registerDomEvent(canvas, "pointerup", stop);
+		this.registerDomEvent(canvas, "pointercancel", stop);
+
+		paint();
 		card.createDiv({ cls: "htp-map-credit", text: OSM_ATTRIBUTION });
 	}
 
@@ -636,6 +719,10 @@ export class Planner extends Component {
 		}
 	}
 }
+
+/** The trip map is drawn at this size and scaled to its card. */
+const MAP_W = 640;
+const MAP_H = 320;
 
 /** Rain chance worth showing, in %. */
 const RAIN_MIN = 5;

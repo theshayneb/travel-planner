@@ -70,13 +70,23 @@ export function detailFor(shownWidth: number, pixelRatio: number, width: number)
 	return Math.max(0, Math.min(2, Math.ceil(Math.log2(scale) - 0.15)));
 }
 
-/** Fits every point on a `width`×`height` canvas. Null when there are no points. */
-export function layoutMap(points: [number, number][], opts: LayoutOptions): MapLayout | null {
+/** What the map shows: a zoom level and the centre, in world pixels at that zoom. */
+export interface MapView {
+	zoom: number;
+	x: number;
+	y: number;
+}
+
+export const MIN_ZOOM = 2;
+export const MAX_ZOOM = 18;
+
+/** The view that fits every point on a `width`×`height` canvas. Null when there are no points. */
+export function fitView(points: [number, number][], opts: LayoutOptions): MapView | null {
 	if (!points.length) return null;
 	const { width, height } = opts;
 	const padding = opts.padding ?? 28;
 	const maxZoom = opts.maxZoom ?? 15;
-	const minZoom = opts.minZoom ?? 2;
+	const minZoom = opts.minZoom ?? MIN_ZOOM;
 
 	// The most zoomed-in level at which every point still fits inside the padded canvas.
 	let zoom = minZoom;
@@ -89,12 +99,40 @@ export function layoutMap(points: [number, number][], opts: LayoutOptions): MapL
 			break;
 		}
 	}
-
 	const px = points.map(([lat, lng]) => project(lat, lng, zoom));
-	const centerX = (Math.max(...px.map(p => p.x)) + Math.min(...px.map(p => p.x))) / 2;
-	const centerY = (Math.max(...px.map(p => p.y)) + Math.min(...px.map(p => p.y))) / 2;
-	const originX = centerX - width / 2;
-	const originY = centerY - height / 2;
+	return {
+		zoom,
+		x: (Math.max(...px.map(p => p.x)) + Math.min(...px.map(p => p.x))) / 2,
+		y: (Math.max(...px.map(p => p.y)) + Math.min(...px.map(p => p.y))) / 2,
+	};
+}
+
+/**
+ * Zooms in (`delta` > 0) or out by whole levels, keeping the map point under (`anchorX`, `anchorY`) — canvas pixels,
+ * e.g. the mouse — where it is. The canvas centre is the anchor for the zoom buttons.
+ */
+export function zoomView(view: MapView, delta: number, anchorX: number, anchorY: number, width: number, height: number): MapView {
+	const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, view.zoom + Math.round(delta)));
+	const f = 2 ** (zoom - view.zoom);
+	return {
+		zoom,
+		x: (view.x - width / 2 + anchorX) * f - anchorX + width / 2,
+		y: (view.y - height / 2 + anchorY) * f - anchorY + height / 2,
+	};
+}
+
+/** Moves the map with a drag of (`dx`, `dy`) canvas pixels. */
+export function panView(view: MapView, dx: number, dy: number): MapView {
+	return { zoom: view.zoom, x: view.x - dx, y: view.y - dy };
+}
+
+/** Tiles and marker positions for a view. */
+export function layoutView(points: [number, number][], view: MapView, opts: LayoutOptions): MapLayout {
+	const { width, height } = opts;
+	const { zoom } = view;
+	const px = points.map(([lat, lng]) => project(lat, lng, zoom));
+	const originX = view.x - width / 2;
+	const originY = view.y - height / 2;
 	// Tiles from `detail` zoom levels deeper, each covering a smaller square of the canvas.
 	const tileZoom = Math.min(19, zoom + Math.max(0, Math.min(2, Math.round(opts.detail ?? 0))));
 	const size = TILE / 2 ** (tileZoom - zoom);
@@ -120,4 +158,10 @@ export function layoutMap(points: [number, number][], opts: LayoutOptions): MapL
 		tiles,
 		points: px.map(p => ({ left: ((p.x - originX) / width) * 100, top: ((p.y - originY) / height) * 100 })),
 	};
+}
+
+/** Fits every point on a `width`×`height` canvas. Null when there are no points. */
+export function layoutMap(points: [number, number][], opts: LayoutOptions): MapLayout | null {
+	const view = fitView(points, opts);
+	return view ? layoutView(points, view, opts) : null;
 }

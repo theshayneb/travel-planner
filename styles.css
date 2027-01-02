@@ -499,6 +499,57 @@
 	aspect-ratio: 2 / 1;
 	overflow: hidden;
 }
+.htp-map-layer {
+	position: absolute;
+	inset: 0;
+}
+/* Mouse drags pan; on touch screens one finger scrolls the page until the map is zoomed in. */
+.htp-map-canvas {
+	cursor: grab;
+	touch-action: pan-x pan-y;
+	user-select: none;
+}
+.htp-map-canvas.is-zoomed {
+	touch-action: none;
+}
+.htp-map-canvas.is-dragging {
+	cursor: grabbing;
+}
+.htp-map-controls {
+	position: absolute;
+	top: 8px;
+	right: 8px;
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	border-radius: 8px;
+	overflow: hidden;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.htp-planner .htp-map-control {
+	width: 30px;
+	height: 30px;
+	padding: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border: 0;
+	border-radius: 0;
+	box-shadow: none;
+	background: var(--background-primary);
+	color: var(--text-normal);
+	cursor: pointer;
+}
+.htp-planner .htp-map-control + .htp-map-control {
+	border-top: 1px solid var(--background-modifier-border);
+}
+.htp-planner .htp-map-control:hover {
+	background: var(--background-modifier-hover);
+}
+.htp-planner .htp-map-control svg {
+	width: 16px;
+	height: 16px;
+}
 .htp-map-tile {
 	position: absolute;
 	left: var(--htp-left);

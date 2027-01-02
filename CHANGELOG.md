@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3
+
+- Zoom the trip map: **+** / **−** buttons, a button to show all places again, and Ctrl (⌘ on Mac) + mouse wheel or
+  trackpad pinch to zoom around the pointer. A plain wheel still scrolls the note.
+- Drag the map to move it. On touch screens one finger scrolls the page as before until the map is zoomed in.
+
 ## 0.7.2
 
 - Sharper trip map: the planner measures how big the map is on screen (and the screen's pixel density) and fetches
