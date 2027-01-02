@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.2
+
+- Sharper trip map: the planner measures how big the map is on screen (and the screen's pixel density) and fetches
+  more detailed tiles to match, instead of stretching small ones.
+- Map markers show their category's icon on the category colour, like the cards.
+- The **Map tiles** setting has its own **Map** section in settings.
+
 ## 0.7.1
 
 - The trip map uses OpenStreetMap's own tiles, with no API key. CARTO's maps now require a key and showed

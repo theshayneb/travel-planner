@@ -521,15 +521,24 @@
 	position: absolute;
 	left: var(--htp-left);
 	top: var(--htp-top);
-	width: 22px;
-	height: 22px;
+	width: 28px;
+	height: 28px;
 	padding: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	transform: translate(-50%, -50%);
 	border-radius: 50%;
-	border: 3px solid var(--background-primary);
+	border: 2px solid #fff;
 	background: var(--htp-family, var(--interactive-accent));
-	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+	color: #fff;
+	box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 	cursor: pointer;
+}
+.htp-planner .htp-map-marker svg {
+	width: 15px;
+	height: 15px;
+	stroke-width: 2.25;
 }
 .htp-planner .htp-map-marker:hover {
 	transform: translate(-50%, -50%) scale(1.15);

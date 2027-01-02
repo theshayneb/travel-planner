@@ -56,6 +56,18 @@ export interface LayoutOptions {
 	minZoom?: number;
 	/** Tile address template; OpenStreetMap by default. */
 	tiles?: string;
+	/**
+	 * Extra tile detail, 0–2: how many zoom levels deeper the tiles are fetched than the map is shown at. Each level
+	 * halves a tile's size on screen, so a map shown larger than its canvas (wide panes, high-density phone screens)
+	 * stays sharp instead of being stretched. See `detailFor`.
+	 */
+	detail?: number;
+}
+
+/** Tile detail needed for a map shown `shownWidth` CSS px wide on a screen with `pixelRatio`, for a `width` canvas. */
+export function detailFor(shownWidth: number, pixelRatio: number, width: number): number {
+	const scale = (shownWidth * Math.max(1, pixelRatio)) / width;
+	return Math.max(0, Math.min(2, Math.ceil(Math.log2(scale) - 0.15)));
 }
 
 /** Fits every point on a `width`×`height` canvas. Null when there are no points. */
@@ -83,19 +95,22 @@ export function layoutMap(points: [number, number][], opts: LayoutOptions): MapL
 	const centerY = (Math.max(...px.map(p => p.y)) + Math.min(...px.map(p => p.y))) / 2;
 	const originX = centerX - width / 2;
 	const originY = centerY - height / 2;
-	const count = 2 ** zoom;
+	// Tiles from `detail` zoom levels deeper, each covering a smaller square of the canvas.
+	const tileZoom = Math.min(19, zoom + Math.max(0, Math.min(2, Math.round(opts.detail ?? 0))));
+	const size = TILE / 2 ** (tileZoom - zoom);
+	const count = 2 ** tileZoom;
 
 	const tiles: MapTile[] = [];
-	for (let ty = Math.floor(originY / TILE); ty <= Math.floor((originY + height) / TILE); ty++) {
+	for (let ty = Math.floor(originY / size); ty <= Math.floor((originY + height) / size); ty++) {
 		if (ty < 0 || ty >= count) continue;
-		for (let tx = Math.floor(originX / TILE); tx <= Math.floor((originX + width) / TILE); tx++) {
+		for (let tx = Math.floor(originX / size); tx <= Math.floor((originX + width) / size); tx++) {
 			const wrapped = ((tx % count) + count) % count;
 			tiles.push({
-				url: tileUrl(opts.tiles || DEFAULT_TILES, wrapped, ty, zoom),
-				left: ((tx * TILE - originX) / width) * 100,
-				top: ((ty * TILE - originY) / height) * 100,
-				width: (TILE / width) * 100,
-				height: (TILE / height) * 100,
+				url: tileUrl(opts.tiles || DEFAULT_TILES, wrapped, ty, tileZoom),
+				left: ((tx * size - originX) / width) * 100,
+				top: ((ty * size - originY) / height) * 100,
+				width: (size / width) * 100,
+				height: (size / height) * 100,
 			});
 		}
 	}

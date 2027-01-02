@@ -111,8 +111,10 @@ export class PlannerSettingTab extends PluginSettingTab {
 			.onChange(v => {
 				save({ weatherUnit: v === "celsius" ? "celsius" : "fahrenheit" });
 			}));
-		text(weather, "Map tiles", "Address of the map pictures for the trip map, with {z}, {x} and {y}. Leave empty for OpenStreetMap.", "mapTiles", "", "https://tile.openstreetmap.org/{z}/{x}/{y}.png");
 		properties(headings.more(weather, "weather"), WEATHER_PROPERTIES);
+
+		const map = headings.add(containerEl, "map", "Map", { desc: "The trip map (a travel-planner block with map)." });
+		text(map, "Map tiles", "Address of the map pictures, with {z}, {x} and {y}. Leave empty for OpenStreetMap.", "mapTiles", "", "https://tile.openstreetmap.org/{z}/{x}/{y}.png");
 
 		const newNotes = headings.add(containerEl, "new-notes", "New notes", { desc: "When you turn an entry in a trip into a note." });
 		text(newNotes, "Folder for new notes", "Leave empty to create them next to the trip note.", "newNoteFolder", "", "Travel/Places");

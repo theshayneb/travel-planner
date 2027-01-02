@@ -133,10 +133,10 @@ map
 ````
 
 A small map with a marker for every place on the trip that has coordinates: notes linked to the trip with a `Geolink`,
-visits, and activities with coordinates typed in. It zooms to fit them all. Markers take their category's colour;
+visits, and activities with coordinates typed in. It zooms to fit them all. Markers show their category's icon on its colour;
 tapping one opens its note (or the maps app for an activity without a note). Works with `trip:` too, e.g.
 `trip: next` and `map` on a dashboard. Map tiles come from OpenStreetMap (no API key), darkened in dark themes, and need
-a connection; offline the markers still show. Another provider can be set under Settings → Weather → Map tiles.
+a connection; offline the markers still show. Another provider can be set under Settings → Map → Map tiles.
 
 ### A trip's planner in any note
 

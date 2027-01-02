@@ -6,7 +6,7 @@ import { DisplayItem, TravelData } from "../src/model";
 import { Planner, PlannerHost } from "../src/planner";
 import { DEFAULT_SETTINGS } from "../src/settings-model";
 import { parseBlock } from "../src/tabs";
-import { DEFAULT_TILES, layoutMap, project, tileUrl } from "../src/trip-map";
+import { DEFAULT_TILES, detailFor, layoutMap, project, tileUrl } from "../src/trip-map";
 import { TripVault } from "../src/vault";
 
 // Ticonderoga, NY and nearby places, as in the vault.
@@ -46,6 +46,22 @@ describe("fitting the trip's places on the map", () => {
 		expect(Math.max(...tiles.map(t => t.left + t.width))).toBeGreaterThanOrEqual(100);
 		expect(Math.max(...tiles.map(t => t.top + t.height))).toBeGreaterThanOrEqual(100);
 		expect(tiles[0].url).toMatch(/^https:\/\/tile\.openstreetmap\.org\/\d+\/\d+\/\d+\.png$/);
+	});
+
+	it("fetches more detailed tiles when the map is shown bigger than its canvas, so it isn't blurry", () => {
+		expect(detailFor(640, 1, 640)).toBe(0);
+		expect(detailFor(380, 3, 640)).toBe(1); // a phone: 380 px wide at 3× density
+		expect(detailFor(900, 2, 640)).toBe(2); // a wide desktop pane on a high-density screen
+		expect(detailFor(5000, 3, 640)).toBe(2); // never more than two levels deeper
+		const plain = layoutMap([FORT, LAKE_GEORGE], opts);
+		const sharp = layoutMap([FORT, LAKE_GEORGE], { ...opts, detail: 2 });
+		expect(sharp?.zoom).toBe(plain?.zoom); // same view…
+		expect(sharp?.points).toEqual(plain?.points);
+		expect(sharp?.tiles[0].url).toContain(`/${(plain?.zoom ?? 0) + 2}/`); // …from tiles two levels deeper
+		expect(sharp?.tiles[0].width).toBeCloseTo((plain?.tiles[0].width ?? 0) / 4, 9);
+		const tiles = sharp?.tiles ?? [];
+		expect(Math.max(...tiles.map(t => t.left + t.width))).toBeGreaterThanOrEqual(100);
+		expect(Math.max(...tiles.map(t => t.top + t.height))).toBeGreaterThanOrEqual(100);
 	});
 
 	it("uses OpenStreetMap without a key by default, or another provider's address", () => {
@@ -97,6 +113,9 @@ describe("the map block", () => {
 		await planner.render();
 		const markers = [...el.querySelectorAll<HTMLButtonElement>(".htp-map-marker")];
 		expect(markers.map(m => m.getAttribute("aria-label"))).toEqual(["Lunch", "Star Trek Tour", "Fort Ticonderoga"]);
+		// Each marker carries its category's icon on its category's colour.
+		expect(markers.every(m => m.childElementCount > 0)).toBe(true);
+		expect(markers.map(m => [...m.classList].find(c => c.startsWith("htp-family-")))).toEqual(["htp-family-food", "htp-family-sight", "htp-family-sight"]);
 		expect(el.querySelector(".htp-tabs")).toBeNull();
 		markers[1].click();
 		expect(opened).toEqual(["Places/Star Trek Tour.md"]);

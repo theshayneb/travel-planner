@@ -14,7 +14,7 @@ import { collectOutfits, DayOutfits, parseExtras } from "./outfits";
 import { TabId } from "./tabs";
 import { DayWeather, weatherIcon } from "./weather";
 import { WeatherService } from "./weather-service";
-import { DEFAULT_TILES, layoutMap, OSM_ATTRIBUTION } from "./trip-map";
+import { DEFAULT_TILES, detailFor, layoutMap, OSM_ATTRIBUTION } from "./trip-map";
 import { loadTile } from "./tile-loader";
 import { TripVault } from "./vault";
 
@@ -210,7 +210,11 @@ export class Planner extends Component {
 		const card = el.createDiv({ cls: "htp-map" });
 		const list = [...places.values()];
 		const tiles = this.host.getSettings().mapTiles.trim() || DEFAULT_TILES;
-		const layout = layoutMap(list.map(p => p.at), { width: 640, height: 320, tiles });
+		// Sharp tiles for how big the map really is on this screen (the card is drawn before it's shown, so a pane
+		// that hasn't been laid out yet counts as a wide desktop pane).
+		const shown = card.clientWidth || el.clientWidth || 900;
+		const detail = detailFor(shown, el.ownerDocument.defaultView?.devicePixelRatio ?? 1, 640);
+		const layout = layoutMap(list.map(p => p.at), { width: 640, height: 320, tiles, detail });
 		if (!layout) {
 			card.addClass("is-empty");
 			card.createDiv({ cls: "htp-map-empty", text: "No places on this trip have coordinates yet. Add a Geolink to a place note to see it here." });
@@ -232,6 +236,8 @@ export class Planner extends Component {
 			const name = displayName(item.name);
 			const cat = categoryOf(item.category, item.kind);
 			const marker = canvas.createEl("button", { cls: `htp-map-marker htp-family-${cat.family}`, attr: { "aria-label": name, title: name } });
+			// The category's icon on its colour, like the cards.
+			setIcon(marker, cat.icon);
 			marker.setCssProps({ "--htp-left": `${pos.left}%`, "--htp-top": `${pos.top}%` });
 			marker.onClickEvent(e => {
 				e.preventDefault();
