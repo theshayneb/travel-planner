@@ -293,3 +293,9 @@ export function fromLookup(results: LookupResult[], near: LatLng | null): FoundP
 export function geolink(p: LatLng): string {
 	return `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
 }
+
+/** The place in Google Maps, searched by name and address, to see its stars and reviews there. */
+export function reviewsUrl(p: Pick<FoundPlace, "name" | "address">): string {
+	const q = [p.name, p.address].filter(x => x.trim()).join(", ");
+	return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
+}

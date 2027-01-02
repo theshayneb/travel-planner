@@ -922,6 +922,7 @@
 
 /* ---------- Find a place (Add activity, step 1) and the map's "Places here" ---------- */
 .htp-modal .htp-find-box {
+	box-sizing: border-box;
 	width: 100%;
 	resize: vertical;
 	font-size: var(--font-ui-medium);
@@ -968,6 +969,7 @@
 }
 .htp-planner .htp-place-row,
 .htp-modal .htp-place-row {
+	box-sizing: border-box;
 	display: flex;
 	align-items: flex-start;
 	gap: 12px;
@@ -982,6 +984,10 @@
 	text-align: left;
 	white-space: normal;
 	cursor: pointer;
+}
+.htp-place-row:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: -2px;
 }
 .htp-place-row:first-child {
 	border-top: 0;
@@ -1025,11 +1031,38 @@
 	color: var(--text-muted);
 	margin-top: 2px;
 }
-.htp-place-distance {
+.htp-place-side {
+	flex-shrink: 0;
 	margin-left: auto;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: 6px;
+}
+.htp-place-distance {
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
 	white-space: nowrap;
+}
+.htp-planner .htp-place-reviews,
+.htp-modal .htp-place-reviews {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	height: auto;
+	padding: 2px 8px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-accent);
+	background: none;
+	border: 1px solid color-mix(in srgb, var(--interactive-accent) 45%, transparent);
+	border-radius: 7px;
+	box-shadow: none;
+	white-space: nowrap;
+	cursor: pointer;
+}
+.htp-place-reviews svg {
+	width: 13px;
+	height: 13px;
 }
 .htp-find-or {
 	display: flex;

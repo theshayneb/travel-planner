@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.1
+
+- Every place found (in Add activity and under the map) has a **Reviews** button that opens it in Google Maps, to see
+  its stars and reviews before adding it. Tapping the rest of the row still picks it.
+
 ## 0.8.0
 
 - **Find a place to add.** Add activity now starts with a box: paste what Google Maps' **Share → Copy** gives you

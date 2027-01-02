@@ -125,6 +125,14 @@ describe("Add activity: find a place", () => {
 		expect(rows.map(r => r.getAttribute("aria-label"))).toEqual(["Carillon Park", "Falls of Carillon"]);
 		expect(rows[0].classList.contains("is-best")).toBe(true);
 		expect(rows[0].querySelector(".htp-place-distance")?.textContent).toBe("0.3 mi");
+		// Reviews opens the place in Google Maps and doesn't pick it.
+		const opened: string[] = [];
+		const realOpen = window.open;
+		window.open = ((url: string) => void opened.push(url)) as unknown as typeof window.open;
+		(rows[0].querySelector(".htp-place-reviews") as HTMLElement).click();
+		window.open = realOpen;
+		expect(opened).toEqual(["https://www.google.com/maps/search/?api=1&query=Carillon%20Park%2C%20Lake%20George%20Ave%2C%20Ticonderoga"]);
+		expect(title()).toBe("Add activity");
 		(rows[0] as HTMLElement).click();
 		expect(title()).toBe("Add Carillon Park");
 		expect(el.querySelector(".htp-picked")?.textContent).toContain("New note in Travel/Places, linked to this trip");

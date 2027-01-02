@@ -2,7 +2,7 @@ import { AbstractInputSuggest, App, ButtonComponent, Modal, moment, Notice, setI
 import { CATEGORIES, categoryOf, ExtraField, newId, TravelItem } from "../model";
 import { applyPlan, fillPlan, LookupResult } from "../lookup";
 import { NoteMatch } from "../search";
-import { FoundPlace, formatDistance, geolink, LatLng } from "../place-search";
+import { FoundPlace, formatDistance, geolink, LatLng, reviewsUrl } from "../place-search";
 import { PlaceFinder } from "../place-service";
 
 /** How a saved entry should land: as a new note, or as a visit whose note gets its missing details filled in. */
@@ -566,16 +566,34 @@ export class ActivityModal extends Modal {
 /** A found place in a list (the find step, or the map's "Places here"). */
 export function renderPlaceRow(list: HTMLElement, p: FoundPlace, best: boolean, miles: boolean, pick: () => void): void {
 	const cat = categoryOf(p.category);
-	const row = list.createEl("button", { cls: "htp-place-row", attr: { "aria-label": p.name } });
+	// A div, not a button, so it can hold the Reviews button.
+	const row = list.createDiv({ cls: "htp-place-row", attr: { role: "button", tabindex: "0", "aria-label": p.name } });
 	row.toggleClass("is-best", best);
 	setIcon(row.createSpan({ cls: `htp-place-icon htp-family-${cat.family}` }), cat.icon);
 	const text = row.createDiv({ cls: "htp-place-text" });
 	const name = text.createDiv({ cls: "htp-place-name", text: p.name });
 	name.createSpan({ cls: `htp-place-cat htp-family-${cat.family}`, text: cat.id === "place" ? p.type : cat.label });
 	if (p.address) text.createDiv({ cls: "htp-place-address", text: p.address });
-	if (p.distance !== undefined) row.createSpan({ cls: "htp-place-distance", text: formatDistance(p.distance, miles) });
+	const side = row.createDiv({ cls: "htp-place-side" });
+	if (p.distance !== undefined) side.createSpan({ cls: "htp-place-distance", text: formatDistance(p.distance, miles) });
+	if (p.name.trim()) {
+		const reviews = side.createEl("button", { cls: "htp-place-reviews", attr: { "aria-label": `Reviews of ${p.name} on Google Maps` } });
+		setIcon(reviews.createSpan(), "star");
+		reviews.createSpan({ text: "Reviews" });
+		reviews.onClickEvent(e => {
+			e.preventDefault();
+			e.stopPropagation();
+			window.open(reviewsUrl(p));
+		});
+	}
 	row.onClickEvent(e => {
 		e.preventDefault();
 		pick();
+	});
+	row.addEventListener("keydown", e => {
+		if ((e.key === "Enter" || e.key === " ") && e.target === row) {
+			e.preventDefault();
+			pick();
+		}
 	});
 }
