@@ -165,3 +165,17 @@ export function layoutMap(points: [number, number][], opts: LayoutOptions): MapL
 	const view = fitView(points, opts);
 	return view ? layoutView(points, view, opts) : null;
 }
+
+/** The map point at world pixel (`x`, `y`) at `zoom`: the reverse of `project`. */
+export function unproject(x: number, y: number, zoom: number): [number, number] {
+	const size = TILE * 2 ** zoom;
+	const lng = (x / size) * 360 - 180;
+	const n = Math.PI - (2 * Math.PI * y) / size;
+	const lat = (Math.atan(Math.sinh(n)) * 180) / Math.PI;
+	return [lat, lng];
+}
+
+/** The map point under canvas pixel (`cx`, `cy`) in a view. */
+export function pointAt(view: MapView, cx: number, cy: number, width: number, height: number): [number, number] {
+	return unproject(view.x - width / 2 + cx, view.y - height / 2 + cy, view.zoom);
+}

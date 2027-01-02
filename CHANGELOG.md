@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.8.0
+
+- **Find a place to add.** Add activity now starts with a box: paste what Google Maps' **Share → Copy** gives you
+  (short maps.app.goo.gl links too), or type a name like "ice cream". Matches are listed best first with their
+  distance from the trip. Picking one fills in the form (category, address, Geolink, website, phone, hours) and
+  tints what it filled; **Save** creates the place's note from your template, linked to the trip, and its pin shows on
+  the map. No date puts it in Ideas. **Type it in myself** gives the plain form.
+- If you already have a note for that place (same name, nearby), it's linked to the trip instead and only its missing
+  details are filled in.
+- **Tap the trip map** on a spot that isn't a pin to see the places there, pick one for the same filled-in form, or add
+  **Just this spot**. **Search this area** searches what's on screen. A drag still moves the map.
+- Places come from Foursquare with the key already saved in Better Calendars, or one set under Settings → Map →
+  Foursquare key. With no key, OpenStreetMap is searched (unless look-up is turned off).
+
 ## 0.7.3
 
 - Zoom the trip map: **+** / **−** buttons, a button to show all places again, and Ctrl (⌘ on Mac) + mouse wheel or

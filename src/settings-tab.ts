@@ -114,6 +114,7 @@ export class PlannerSettingTab extends PluginSettingTab {
 		properties(headings.more(weather, "weather"), WEATHER_PROPERTIES);
 
 		const map = headings.add(containerEl, "map", "Map", { desc: "The trip map (a travel-planner block with map)." });
+		text(map, "Foursquare key", "For finding places to add. Leave empty to use the key saved in Better Calendars; with neither, OpenStreetMap is searched.", "fsqApiKey", "", "Service API key");
 		text(map, "Map tiles", "Address of the map pictures, with {z}, {x} and {y}. Leave empty for OpenStreetMap.", "mapTiles", "", "https://tile.openstreetmap.org/{z}/{x}/{y}.png");
 
 		const newNotes = headings.add(containerEl, "new-notes", "New notes", { desc: "When you turn an entry in a trip into a note." });

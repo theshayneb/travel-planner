@@ -53,6 +53,8 @@ export interface PlannerSettings {
 	weatherUnit: TempUnit;
 	/** Map tile address for the trip map ({z}/{x}/{y}); OpenStreetMap by default. */
 	mapTiles: string;
+	/** Foursquare Places key for finding places; empty uses Better Calendars' key, or OpenStreetMap. */
+	fsqApiKey: string;
 }
 
 export const DEFAULT_SETTINGS: PlannerSettings = {
@@ -92,6 +94,7 @@ export const DEFAULT_SETTINGS: PlannerSettings = {
 	showWeather: true,
 	weatherUnit: "fahrenheit",
 	mapTiles: DEFAULT_TILES,
+	fsqApiKey: "",
 };
 
 /** Merges saved settings over the defaults, keeping nested property names complete after upgrades. */

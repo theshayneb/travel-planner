@@ -919,3 +919,176 @@
   display: flex;
   gap: var(--size-4-2);
 }
+
+/* ---------- Find a place (Add activity, step 1) and the map's "Places here" ---------- */
+.htp-modal .htp-find-box {
+	width: 100%;
+	resize: vertical;
+	font-size: var(--font-ui-medium);
+}
+.htp-find-row {
+	display: flex;
+	gap: 8px;
+	margin-top: 8px;
+}
+.htp-find-row button {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.htp-find-row .htp-find-go {
+	margin-left: auto;
+}
+.htp-find-row svg {
+	width: 16px;
+	height: 16px;
+}
+.htp-find-hint,
+.htp-find-credit {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	margin: 8px 0 12px;
+}
+.htp-find-credit {
+	margin: 6px 0 0;
+	text-align: right;
+}
+.htp-find-message {
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	padding: 10px 12px;
+}
+.htp-find-results {
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 10px;
+	overflow: hidden;
+}
+.htp-find-results:empty {
+	display: none;
+}
+.htp-planner .htp-place-row,
+.htp-modal .htp-place-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	width: 100%;
+	height: auto;
+	padding: 10px 12px;
+	border: 0;
+	border-top: 1px solid var(--background-modifier-border);
+	border-radius: 0;
+	box-shadow: none;
+	background: none;
+	text-align: left;
+	white-space: normal;
+	cursor: pointer;
+}
+.htp-place-row:first-child {
+	border-top: 0;
+}
+.htp-planner .htp-place-row:hover,
+.htp-modal .htp-place-row:hover {
+	background: var(--background-modifier-hover);
+}
+.htp-planner .htp-place-row.is-best,
+.htp-modal .htp-place-row.is-best {
+	background: color-mix(in srgb, var(--interactive-accent) 14%, transparent);
+	box-shadow: inset 3px 0 var(--interactive-accent);
+}
+.htp-place-icon {
+	color: var(--htp-family, var(--text-muted));
+	margin-top: 2px;
+}
+.htp-place-icon svg {
+	width: 18px;
+	height: 18px;
+}
+.htp-place-text {
+	flex: 1;
+	min-width: 0;
+}
+.htp-place-name {
+	font-weight: 600;
+	color: var(--text-normal);
+}
+.htp-place-cat {
+	font-size: var(--font-ui-smaller);
+	font-weight: 500;
+	margin-left: 6px;
+	padding: 0 7px;
+	border-radius: 9px;
+	color: var(--htp-family, var(--text-muted));
+	background: color-mix(in srgb, var(--htp-family, var(--text-muted)) 15%, transparent);
+}
+.htp-place-address {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	margin-top: 2px;
+}
+.htp-place-distance {
+	margin-left: auto;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+.htp-find-or {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: 14px 0 10px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+}
+.htp-find-or::before,
+.htp-find-or::after {
+	content: "";
+	flex: 1;
+	border-top: 1px solid var(--background-modifier-border);
+}
+.htp-modal .htp-find-manual {
+	width: 100%;
+}
+/* Fields filled in from the found place. */
+.htp-modal input.htp-filled,
+.htp-modal textarea.htp-filled {
+	border-color: color-mix(in srgb, var(--interactive-accent) 55%, transparent);
+	background: color-mix(in srgb, var(--interactive-accent) 8%, transparent);
+}
+
+.htp-map-tap {
+	position: absolute;
+	left: var(--htp-left);
+	top: var(--htp-top);
+	width: 30px;
+	height: 30px;
+	transform: translate(-50%, -50%);
+	border-radius: 50%;
+	border: 2px dashed #fff;
+	background: color-mix(in srgb, var(--interactive-accent) 35%, transparent);
+	pointer-events: none;
+}
+.htp-map-sheet.is-open {
+	margin-top: 10px;
+	padding: 10px;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 10px;
+	background: var(--background-primary);
+}
+.htp-map-sheet-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-weight: 600;
+	margin-bottom: 8px;
+}
+.htp-planner .htp-map-sheet-close {
+	padding: 2px;
+	height: auto;
+	background: none;
+	box-shadow: none;
+	color: var(--text-muted);
+}
+.htp-map-sheet .htp-map-search {
+	width: 100%;
+	margin-top: 10px;
+}

@@ -4,7 +4,9 @@ import { bucketOf, groupByDay, groupIdeas, localDate, mergeItems, tripDays } fro
 import { LookupResult, lookupUrl, parseResults } from "./lookup";
 import { mapsUrl } from "./maps";
 import { categoryOf, DisplayItem, newId, TravelData, TravelItem } from "./model";
-import { ActivityModal } from "./modals/activity";
+import { ActivityModal, ActivityModalOptions, renderPlaceRow, SubmitExtra } from "./modals/activity";
+import { distanceMetres, FoundPlace, LatLng, sameName } from "./place-search";
+import { placeFinder } from "./place-service";
 import { confirm } from "./modals/confirm";
 import { displayName, parseCoords, splitDateTime } from "./notes";
 import { PlannerSettings } from "./settings-model";
@@ -14,7 +16,7 @@ import { collectOutfits, DayOutfits, parseExtras } from "./outfits";
 import { TabId } from "./tabs";
 import { DayWeather, weatherIcon } from "./weather";
 import { WeatherService } from "./weather-service";
-import { DEFAULT_TILES, detailFor, fitView, layoutView, MapView, OSM_ATTRIBUTION, panView, zoomView } from "./trip-map";
+import { DEFAULT_TILES, detailFor, fitView, layoutView, MapView, OSM_ATTRIBUTION, panView, pointAt, project, zoomView } from "./trip-map";
 import { loadTile } from "./tile-loader";
 import { TripVault } from "./vault";
 
@@ -152,6 +154,10 @@ export class Planner extends Component {
 			setIcon(box.createSpan({ cls: "htp-error-icon" }), "triangle-alert");
 			box.createSpan({ text: `${error} Fix or remove the travel-planner-data block in the trip note; the planner will not write until it is valid.` });
 		}
+		const spots = items.map(i => parseCoords(i.coords)).filter((c): c is [number, number] => !!c);
+		this.tripCentre = spots.length
+			? { lat: spots.reduce((a, c) => a + c[0], 0) / spots.length, lng: spots.reduce((a, c) => a + c[1], 0) / spots.length }
+			: null;
 		if (this.options.map) {
 			this.drawTripMap(el, items);
 			return;
@@ -230,6 +236,8 @@ export class Planner extends Component {
 		// OpenStreetMap has no dark map: darken it in dark themes.
 		canvas.toggleClass("htp-map--darken", tiles === DEFAULT_TILES && el.ownerDocument.body.hasClass("theme-dark"));
 		const layer = canvas.createDiv({ cls: "htp-map-layer" });
+		/** Where the map was last tapped, while its "Places here" list is open. */
+		let tapped: LatLng | null = null;
 
 		const paint = () => {
 			layer.empty();
@@ -261,6 +269,11 @@ export class Planner extends Component {
 					}
 				});
 			});
+			if (tapped) {
+				const w = project(tapped.lat, tapped.lng, view.zoom);
+				const ring = layer.createDiv({ cls: "htp-map-tap" });
+				ring.setCssProps({ "--htp-left": `${((w.x - (view.x - MAP_W / 2)) / MAP_W) * 100}%`, "--htp-top": `${((w.y - (view.y - MAP_H / 2)) / MAP_H) * 100}%` });
+			}
 			// Zoomed in past the fitted view: one-finger drags pan the map instead of scrolling the page.
 			canvas.toggleClass("is-zoomed", view.zoom > fit.zoom);
 		};
@@ -310,17 +323,22 @@ export class Planner extends Component {
 
 		// Drag to pan (mouse always; touch once zoomed in, see .is-zoomed).
 		let drag: { id: number; x: number; y: number; start: MapView } | null = null;
+		/** A drag just ended: the click that follows it isn't a tap. */
+		let dragged = false;
 		this.registerDomEvent(canvas, "pointerdown", (e: PointerEvent) => {
 			if ((e.target as HTMLElement).closest("button")) return;
 			if (e.pointerType === "touch" && view.zoom <= fit.zoom) return;
 			const [x, y] = at(e);
 			drag = { id: e.pointerId, x, y, start: view };
+			dragged = false;
 			canvas.setPointerCapture?.(e.pointerId);
 			canvas.addClass("is-dragging");
 		});
 		this.registerDomEvent(canvas, "pointermove", (e: PointerEvent) => {
 			if (!drag || e.pointerId !== drag.id) return;
 			const [x, y] = at(e);
+			if (!dragged && Math.hypot(x - drag.x, y - drag.y) < 6) return;
+			dragged = true;
 			update(panView(drag.start, x - drag.x, y - drag.y));
 		});
 		const stop = (e: PointerEvent) => {
@@ -331,9 +349,93 @@ export class Planner extends Component {
 		this.registerDomEvent(canvas, "pointerup", stop);
 		this.registerDomEvent(canvas, "pointercancel", stop);
 
+		// Tap (or click) a spot that isn't a pin: the places there, to add to the trip.
+		this.registerDomEvent(canvas, "click", (e: MouseEvent) => {
+			if ((e.target as HTMLElement).closest("button")) return;
+			if (dragged) {
+				dragged = false;
+				return;
+			}
+			const [x, y] = at(e);
+			const [lat, lng] = pointAt(view, x, y, MAP_W, MAP_H);
+			tapped = { lat, lng };
+			paint();
+			this.placesHere(sheet, tapped, () => {
+				const [clat, clng] = pointAt(view, MAP_W / 2, MAP_H / 2, MAP_W, MAP_H);
+				return { lat: clat, lng: clng };
+			}, () => {
+				tapped = null;
+				paint();
+			});
+		});
+
 		paint();
 		card.createDiv({ cls: "htp-map-credit", text: OSM_ATTRIBUTION });
+		const sheet = el.createDiv({ cls: "htp-map-sheet" });
 	}
+
+	/** "Places here" under the map: what's at the tapped spot, a way to add just the spot, and a search of the area. */
+	private placesHere(sheet: HTMLElement, spot: LatLng, centre: () => LatLng, close: () => void): void {
+		const s = this.host.getSettings();
+		const finder = placeFinder(this.app, s.fsqApiKey, s.lookupEnabled);
+		const miles = s.weatherUnit !== "celsius";
+		const token = {};
+		this.sheetToken = token;
+		sheet.empty();
+		sheet.addClass("is-open");
+		const head = sheet.createDiv({ cls: "htp-map-sheet-head" });
+		head.createSpan({ text: "Places here" });
+		const x = head.createEl("button", { cls: "htp-map-sheet-close", attr: { "aria-label": "Close" } });
+		setIcon(x, "x");
+		x.onClickEvent(() => {
+			this.sheetToken = null;
+			sheet.empty();
+			sheet.removeClass("is-open");
+			close();
+		});
+		const list = sheet.createDiv({ cls: "htp-find-results" });
+		const pick = (p: FoundPlace) => this.add(undefined, p);
+		const spotRow = () => {
+			const just: FoundPlace = { name: "", category: "place", type: "Spot", address: "", ...spot };
+			const row = list.createEl("button", { cls: "htp-place-row" });
+			setIcon(row.createSpan({ cls: "htp-place-icon" }), "map-pin");
+			const text = row.createDiv({ cls: "htp-place-text" });
+			text.createDiv({ cls: "htp-place-name", text: "Just this spot" });
+			text.createDiv({ cls: "htp-place-address", text: "Add it with a name you choose" });
+			row.onClickEvent(() => pick(just));
+		};
+		const show = (places: FoundPlace[], empty: string) => {
+			if (this.sheetToken !== token) return;
+			list.empty();
+			if (!places.length) list.createDiv({ cls: "htp-find-message", text: empty });
+			places.forEach((p, i) => renderPlaceRow(list, p, i === 0, miles, () => pick(p)));
+			spotRow();
+		};
+		if (finder) {
+			list.createDiv({ cls: "htp-find-message", text: "Looking…" });
+			finder.at(spot).then(
+				places => show(places, "Nothing listed right here."),
+				(e: unknown) => show([], e instanceof Error ? e.message : String(e)),
+			);
+			const search = sheet.createEl("input", { cls: "htp-map-search", attr: { type: "search", placeholder: "Search this area…", "aria-label": "Search this area" } });
+			search.addEventListener("keydown", e => {
+				if (e.key !== "Enter" || e.isComposing || !search.value.trim()) return;
+				const q = search.value.trim();
+				list.empty();
+				list.createDiv({ cls: "htp-find-message", text: "Searching…" });
+				finder.search(q, centre()).then(
+					places => show(places, `Nothing found for “${q}” here.`),
+					(err: unknown) => show([], err instanceof Error ? err.message : String(err)),
+				);
+			});
+			sheet.createDiv({ cls: "htp-find-credit", text: finder.source === "foursquare" ? "Places from Foursquare" : "Data © OpenStreetMap contributors" });
+		} else {
+			spotRow();
+		}
+	}
+
+	/** The open "Places here" list, so an older answer doesn't replace a newer one. */
+	private sheetToken: object | null = null;
 
 	private drawHeader(el: HTMLElement, start?: string, end?: string): void {
 		const head = el.createDiv({ cls: "htp-header" });
@@ -630,24 +732,59 @@ export class Planner extends Component {
 		this.refreshSoon();
 	}
 
-	add(defaultDate: string | undefined): void {
+	add(defaultDate: string | undefined, place?: FoundPlace): void {
 		// Works before the planner has drawn (e.g. from the command), so read the trip's days here.
 		const s = this.host.getSettings();
 		const fm = this.host.vault.frontmatter(this.trip) ?? {};
 		this.days = tripDays(splitDateTime(fm[s.props.date]).date, splitDateTime(fm[s.props.endDate]).date);
 		let notes: NoteMatch[] | null = null;
-		new ActivityModal(this.app, {
+		const location = fm[s.props.location];
+		const options: ActivityModalOptions = {
 			defaultDate,
 			tripDays: this.days,
 			lookup: this.lookup(),
 			findNotes: q => matchNotes(q, (notes ??= this.host.vault.noteMatches())),
-			onSubmit: item => this.write(d => {
-				if (item.source === "note" && d.items.some(i => i.source === "note" && i.path === item.path && (i.date ?? "") === (item.date ?? ""))) {
-					throw new Error(`${item.name} is already on the trip${item.date ? " that day" : ""}.`);
-				}
-				return addItem(d, item);
-			}),
-		}).open();
+			findPlace: placeFinder(this.app, s.fsqApiKey, s.lookupEnabled) ?? undefined,
+			near: this.tripCentre,
+			area: typeof location === "string" ? location : "",
+			miles: s.weatherUnit !== "celsius",
+			place,
+			matchNote: p => this.noteFor(p),
+			noteFolder: s.newNoteFolder.trim() || this.trip.parent?.path || "",
+			onSubmit: (item, extra) => this.addEntry(item, extra),
+		};
+		new ActivityModal(this.app, options).open();
+	}
+
+	/** Middle of the trip's places with coordinates, to search near; set when the planner draws. */
+	private tripCentre: LatLng | null = null;
+
+	private async addEntry(item: TravelItem, extra?: SubmitExtra): Promise<void> {
+		await this.write(d => {
+			if (item.source === "note" && d.items.some(i => i.source === "note" && i.path === item.path && (i.date ?? "") === (item.date ?? ""))) {
+				throw new Error(`${item.name} is already on the trip${item.date ? " that day" : ""}.`);
+			}
+			return addItem(d, item);
+		});
+		if (extra?.asNote) {
+			const note = await this.host.vault.convertToNote(this.trip, item);
+			new Notice(`Created ${note.path}`);
+		} else if (extra?.fill && item.path) {
+			await this.host.vault.fillMissing(item.path, extra.fill);
+		}
+		this.refreshSoon();
+	}
+
+	/** The note you already have for a found place: same name, and near it (or with no coordinates to say). */
+	private noteFor(p: FoundPlace): NoteMatch | null {
+		const s = this.host.getSettings();
+		for (const note of this.host.vault.noteMatches()) {
+			if (!sameName(note.name, p.name)) continue;
+			const file = this.app.vault.getFileByPath(note.path);
+			const at = parseCoords(file ? (this.host.vault.frontmatter(file) ?? {})[s.props.coords] as string | undefined : undefined);
+			if (!at || distanceMetres({ lat: at[0], lng: at[1] }, p) < 300) return note;
+		}
+		return null;
 	}
 
 	/** Gives a linked legacy note an itinerary record on this Trip (the note itself is not changed). */

@@ -250,6 +250,23 @@ export class TripVault {
 		return note;
 	}
 
+	/** Fills in a note's empty properties (address, Geolink, website…) from a found place; never overwrites. */
+	async fillMissing(path: string, details: Partial<TravelItem>): Promise<void> {
+		const note = this.app.vault.getFileByPath(path);
+		if (!note) return;
+		const p = this.settings().props;
+		const pairs: [string, unknown][] = [
+			[p.address, details.address], [p.coords, details.coords], [p.website, details.website], [p.phone, details.phone], [p.hours, details.hours],
+		];
+		if (!pairs.some(([key, v]) => key && typeof v === "string" && v)) return;
+		await this.app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
+			for (const [key, value] of pairs) {
+				const empty = fm[key] === undefined || fm[key] === null || (typeof fm[key] === "string" && !(fm[key]).trim());
+				if (key && typeof value === "string" && value && empty) fm[key] = value;
+			}
+		});
+	}
+
 	private freePath(folder: string, name: string): string {
 		const base = folder === "/" ? "" : `${folder}/`;
 		let path = normalizePath(`${base}${name}.md`);

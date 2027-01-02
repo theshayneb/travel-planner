@@ -2,6 +2,14 @@ import { AbstractInputSuggest, App, ButtonComponent, Modal, moment, Notice, setI
 import { CATEGORIES, categoryOf, ExtraField, newId, TravelItem } from "../model";
 import { applyPlan, fillPlan, LookupResult } from "../lookup";
 import { NoteMatch } from "../search";
+import { FoundPlace, formatDistance, geolink, LatLng } from "../place-search";
+import { PlaceFinder } from "../place-service";
+
+/** How a saved entry should land: as a new note, or as a visit whose note gets its missing details filled in. */
+export interface SubmitExtra {
+	asNote?: boolean;
+	fill?: Partial<TravelItem>;
+}
 
 export interface ActivityModalOptions {
 	/** Entry being edited; omit to add a new one. */
@@ -14,8 +22,30 @@ export interface ActivityModalOptions {
 	findNotes?: (query: string) => NoteMatch[];
 	/** Searches OpenStreetMap for the typed place (only when "Look up" is tapped). */
 	lookup?: (name: string, address: string) => Promise<LookupResult[]>;
-	onSubmit: (item: TravelItem) => Promise<void>;
+	/** Finds places from Google Maps' Share text or a name (adding only): the first step of the form. */
+	findPlace?: PlaceFinder;
+	/** Where the trip is, to search near it and show distances. */
+	near?: LatLng | null;
+	/** The trip's Location ("Ticonderoga, NY"), to search near when no places have coordinates yet. */
+	area?: string;
+	/** Distances in miles (else km). */
+	miles?: boolean;
+	/** Start from this place (tapped on the map) instead of the find step. */
+	place?: FoundPlace;
+	/** Google Maps link the place came from, kept as its Link when it has no website. */
+	placeLink?: string;
+	/** The note you already have for a found place, if any. */
+	matchNote?: (place: FoundPlace) => NoteMatch | null;
+	/** Folder new notes go in, to say so. */
+	noteFolder?: string;
+	onSubmit: (item: TravelItem, extra?: SubmitExtra) => Promise<void>;
 }
+
+type FindState =
+	| { status: "idle" }
+	| { status: "loading" }
+	| { status: "message"; text: string }
+	| { status: "results"; places: FoundPlace[]; link: string | null };
 
 type LookupState =
 	| { status: "idle" }
@@ -88,6 +118,16 @@ export class ActivityModal extends Modal {
 	private inlineDraft: TravelItem | null = null;
 	private showOtherDate = false;
 	private lookupState: LookupState = { status: "idle" };
+	/** The find step (adding, before a place is picked or "Type it in myself"). */
+	private finding: boolean;
+	private findText = "";
+	private findState: FindState = { status: "idle" };
+	/** The found place the form was filled from. */
+	private picked: FoundPlace | null = null;
+	/** Fields filled from the picked place (tinted until changed). */
+	private filled = new Set<string>();
+	/** Details a picked place has that its existing note is missing. */
+	private fillNote: Partial<TravelItem> | null = null;
 
 	constructor(app: App, private readonly options: ActivityModalOptions) {
 		super(app);
@@ -98,6 +138,8 @@ export class ActivityModal extends Modal {
 			: { id: newId(), source: "inline", kind: "place", category: "food", name: "", date: options.defaultDate };
 		const days = options.tripDays ?? [];
 		this.showOtherDate = !!this.draft.date && days.length > 0 && !days.includes(this.draft.date);
+		this.finding = !base && !!options.findPlace && !options.place;
+		if (!base && options.place) this.usePlace(options.place, options.placeLink ?? null);
 	}
 
 	onOpen(): void {
@@ -116,9 +158,21 @@ export class ActivityModal extends Modal {
 	private render(): void {
 		const el = this.contentEl;
 		el.empty();
+		if (this.finding) return this.renderFind(el);
 		const d = this.draft;
 		const day = d.date ? ` · ${moment(d.date, "YYYY-MM-DD").format("ddd, MMM D")}` : "";
-		this.setTitle(this.isVisit ? (this.adding && this.inlineDraft ? `Add ${d.name}` : `Visit: ${d.name}`) : this.adding ? `Add activity${day}` : "Edit activity");
+		this.setTitle(this.isVisit ? (this.adding && this.inlineDraft ? `Add ${d.name}` : `Visit: ${d.name}`) : this.adding ? (this.picked ? `Add ${d.name || "this spot"}` : `Add activity${day}`) : "Edit activity");
+
+		if (!this.isVisit && this.picked) {
+			const banner = el.createDiv({ cls: "htp-picked" });
+			const cat = categoryOf(d.category, d.kind);
+			setIcon(banner.createSpan({ cls: `htp-suggestion-icon htp-family-${cat.family}` }), cat.icon);
+			const text = banner.createDiv({ cls: "htp-suggestion-text" });
+			text.createDiv({ cls: "htp-suggestion-name", text: d.name || "This spot" });
+			const folder = this.options.noteFolder ? ` in ${this.options.noteFolder}` : "";
+			text.createDiv({ cls: "htp-suggestion-meta", text: `New note${folder}, linked to this trip` });
+			if (this.options.findPlace) this.changeButton(banner);
+		}
 
 		if (this.isVisit && this.inlineDraft) {
 			const banner = el.createDiv({ cls: "htp-picked" });
@@ -127,8 +181,8 @@ export class ActivityModal extends Modal {
 			const text = banner.createDiv({ cls: "htp-suggestion-text" });
 			text.createDiv({ cls: "htp-suggestion-name", text: d.name });
 			text.createDiv({ cls: "htp-suggestion-meta", text: "Your existing note. Its address, links and details come from the note." });
-			const change = banner.createEl("button", { text: "Change" });
-			change.onClickEvent(() => {
+			if (this.picked && this.options.findPlace) this.changeButton(banner);
+			else banner.createEl("button", { text: "Change" }).onClickEvent(() => {
 				const back = this.inlineDraft;
 				if (!back) return;
 				this.draft = { ...back, date: d.date, time: d.time };
@@ -145,9 +199,11 @@ export class ActivityModal extends Modal {
 			for (const c of list) {
 				const chip = chips.createEl("button", { cls: `htp-chip-btn htp-family-${c.family}`, attr: { role: "radio", "aria-checked": String(c.id === current.id) } });
 				chip.toggleClass("is-active", c.id === current.id);
+				chip.toggleClass("htp-filled", c.id === current.id && this.filled.has("category"));
 				setIcon(chip.createSpan({ cls: "htp-chip-icon" }), c.icon);
 				chip.createSpan({ text: c.label });
 				chip.onClickEvent(() => {
+					this.filled.delete("category");
 					d.category = c.id;
 					d.kind = c.kind;
 					this.render();
@@ -155,16 +211,17 @@ export class ActivityModal extends Modal {
 			}
 
 			const nameRow = new Setting(el).setName("Name");
-			if (this.adding && this.options.findNotes) nameRow.setDesc("Start typing to find a note you already have.");
+			if (this.adding && this.options.findNotes && !this.picked) nameRow.setDesc("Start typing to find a note you already have.");
 			nameRow.addText(t => {
 				t.setPlaceholder("Restaurant, museum, tour, flight…").setValue(d.name).onChange(v => (d.name = v));
+				if (this.picked && !d.name) window.setTimeout(() => t.inputEl.focus(), 0);
 				t.inputEl.addClass("htp-name-input");
-				if (this.adding && this.options.findNotes) {
+				if (this.adding && this.options.findNotes && !this.picked) {
 					new NoteSuggest(this.app, t.inputEl, this.options.findNotes, s => this.pickSuggestion(s, t.inputEl));
 				}
-				window.setTimeout(() => t.inputEl.focus(), 0);
+				if (!this.picked) window.setTimeout(() => t.inputEl.focus(), 0);
 			});
-			if (this.options.lookup) {
+			if (this.options.lookup && !this.picked) {
 				nameRow.addButton(b => b
 					.setButtonText(this.lookupState.status === "loading" ? "Looking up…" : "Look up")
 					.setDisabled(this.lookupState.status === "loading")
@@ -327,15 +384,151 @@ export class ActivityModal extends Modal {
 			new Setting(el).setName(meta.name).addTextArea(t => {
 				t.setPlaceholder(meta.placeholder ?? "").setValue(this.draft[field] ?? "").onChange(v => (this.draft[field] = v));
 				t.inputEl.rows = 2;
+				t.inputEl.toggleClass("htp-filled", this.filled.has(field));
 			});
 			return;
 		}
 		this.textField(el, field, meta.name, meta.placeholder, meta.type);
 	}
 
+	/** "Change": back to the find step, with what was pasted. */
+	private changeButton(banner: HTMLElement): void {
+		banner.createEl("button", { text: "Change" }).onClickEvent(() => {
+			this.finding = true;
+			this.render();
+		});
+	}
+
+	/** Step 1 when adding: paste Google Maps' Share text or type a name, then pick a place. */
+	private renderFind(el: HTMLElement): void {
+		const finder = this.options.findPlace;
+		if (!finder) return;
+		const day = this.draft.date ? ` · ${moment(this.draft.date, "YYYY-MM-DD").format("ddd, MMM D")}` : "";
+		this.setTitle(`Add activity${day}`);
+		const box = el.createEl("textarea", {
+			cls: "htp-find-box",
+			attr: { rows: "3", placeholder: "Paste a shared place, or type a name", "aria-label": "Place to find" },
+		});
+		box.value = this.findText;
+		box.addEventListener("input", () => (this.findText = box.value));
+		const row = el.createDiv({ cls: "htp-find-row" });
+		const paste = row.createEl("button", { cls: "htp-find-paste" });
+		setIcon(paste.createSpan(), "clipboard-paste");
+		paste.createSpan({ text: "Paste" });
+		paste.onClickEvent(() => void (async () => {
+			try {
+				const text = await navigator.clipboard.readText();
+				if (text.trim()) {
+					this.findText = text.trim();
+					box.value = this.findText;
+					void this.runFind();
+				}
+			} catch {
+				new Notice("Couldn't read the clipboard here. Long-press the box and paste instead.");
+			}
+		})());
+		const find = row.createEl("button", { cls: "mod-cta htp-find-go" });
+		setIcon(find.createSpan(), "search");
+		find.createSpan({ text: this.findState.status === "loading" ? "Finding…" : "Find" });
+		find.disabled = this.findState.status === "loading";
+		find.onClickEvent(() => void this.runFind());
+		box.addEventListener("keydown", e => {
+			if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+				e.preventDefault();
+				void this.runFind();
+			}
+		});
+		el.createDiv({
+			cls: "htp-find-hint",
+			text: "In Google Maps, open a place and tap Share → Copy. Or type a name, like \"ice cream\", to search near this trip.",
+		});
+
+		const state = this.findState;
+		if (state.status === "message") el.createDiv({ cls: "htp-find-message", text: state.text });
+		if (state.status === "results") {
+			const list = el.createDiv({ cls: "htp-find-results" });
+			state.places.forEach((p, i) => renderPlaceRow(list, p, i === 0, this.options.miles ?? true, () => this.usePlace(p, state.link)));
+			el.createDiv({ cls: "htp-find-credit", text: finder.source === "foursquare" ? "Places from Foursquare" : "Data © OpenStreetMap contributors" });
+		}
+		el.createDiv({ cls: "htp-find-or", text: "or" });
+		const manual = el.createEl("button", { cls: "htp-find-manual", text: "Type it in myself" });
+		manual.onClickEvent(() => {
+			this.finding = false;
+			this.render();
+		});
+		if (state.status === "idle") window.setTimeout(() => box.focus(), 0);
+	}
+
+	private async runFind(): Promise<void> {
+		const finder = this.options.findPlace;
+		const text = this.findText.trim();
+		if (!finder || !text || this.findState.status === "loading") return;
+		this.findState = { status: "loading" };
+		this.render();
+		try {
+			const { shared, places } = await finder.find(text, this.options.near ?? null, this.options.area);
+			if (places.length) this.findState = { status: "results", places, link: shared.url };
+			else if (shared.at && shared.name) {
+				// Google knows it but the search doesn't: use what the link says.
+				this.findState = { status: "idle" };
+				this.usePlace({ name: shared.name, category: "place", type: "Place", address: shared.address, ...shared.at }, shared.url);
+				return;
+			} else {
+				this.findState = {
+					status: "message",
+					text: shared.url
+						? "Couldn't tell which place that link is. Type its name to search, or in Google Maps use Share and copy the whole text, not just the link."
+						: `Nothing found for “${text}”. Try adding the town.`,
+				};
+			}
+		} catch (e) {
+			this.findState = { status: "message", text: e instanceof Error ? e.message : String(e) };
+		}
+		this.render();
+	}
+
+	/** Fills the form from a found place, or links the note you already have for it. */
+	private usePlace(p: FoundPlace, link: string | null): void {
+		const cat = categoryOf(p.category);
+		const keep = this.draft;
+		const details: Partial<TravelItem> = {
+			address: p.address || undefined,
+			coords: geolink(p),
+			website: p.website || link || undefined,
+			phone: p.phone,
+			hours: p.hours,
+			cuisine: p.cuisine,
+		};
+		const found = Object.fromEntries(Object.entries(details).filter(([, v]) => v)) as Partial<TravelItem>;
+		const inline: TravelItem = {
+			...found, id: keep.id, source: "inline", kind: cat.kind, category: cat.id, name: p.name,
+			date: keep.date, time: keep.time, notes: keep.notes,
+		};
+		this.picked = p;
+		this.finding = false;
+		this.filled = new Set(["category", ...Object.keys(found)]);
+		const note = this.options.matchNote?.(p) ?? null;
+		if (note) {
+			this.inlineDraft = inline;
+			this.fillNote = found;
+			this.draft = {
+				id: keep.id, source: "note", path: note.path, name: note.name, kind: note.kind, category: note.category,
+				date: keep.date, time: keep.time, notes: keep.notes,
+			};
+			this.isVisit = true;
+		} else {
+			this.inlineDraft = null;
+			this.fillNote = null;
+			this.draft = inline;
+			this.isVisit = false;
+		}
+		if (this.contentEl.isConnected) this.render();
+	}
+
 	private textField(el: HTMLElement, key: keyof TravelItem & string, name: string, placeholder = "", type = "text"): void {
 		new Setting(el).setName(name).addText(t => {
 			t.inputEl.type = type;
+			t.inputEl.toggleClass("htp-filled", this.filled.has(key));
 			t.setPlaceholder(placeholder).setValue(typeof this.draft[key] === "string" ? this.draft[key] : "").onChange(v => {
 				this.draft[key] = v;
 			});
@@ -358,11 +551,31 @@ export class ActivityModal extends Modal {
 		}
 		button.setDisabled(true);
 		try {
-			await this.options.onSubmit(item);
+			const extra: SubmitExtra | undefined = this.picked
+				? this.isVisit ? { fill: this.fillNote ?? undefined } : { asNote: true }
+				: undefined;
+			await this.options.onSubmit(item, extra);
 			this.close();
 		} catch (e) {
 			new Notice(`Could not save: ${e instanceof Error ? e.message : String(e)}`, 8000);
 			button.setDisabled(false);
 		}
 	}
+}
+
+/** A found place in a list (the find step, or the map's "Places here"). */
+export function renderPlaceRow(list: HTMLElement, p: FoundPlace, best: boolean, miles: boolean, pick: () => void): void {
+	const cat = categoryOf(p.category);
+	const row = list.createEl("button", { cls: "htp-place-row", attr: { "aria-label": p.name } });
+	row.toggleClass("is-best", best);
+	setIcon(row.createSpan({ cls: `htp-place-icon htp-family-${cat.family}` }), cat.icon);
+	const text = row.createDiv({ cls: "htp-place-text" });
+	const name = text.createDiv({ cls: "htp-place-name", text: p.name });
+	name.createSpan({ cls: `htp-place-cat htp-family-${cat.family}`, text: cat.id === "place" ? p.type : cat.label });
+	if (p.address) text.createDiv({ cls: "htp-place-address", text: p.address });
+	if (p.distance !== undefined) row.createSpan({ cls: "htp-place-distance", text: formatDistance(p.distance, miles) });
+	row.onClickEvent(e => {
+		e.preventDefault();
+		pick();
+	});
 }

@@ -74,7 +74,23 @@ planner.load();
 void planner.render().then(async () => {
 	if (params.get("modal")) planner.add(day(1));
 	const typed = params.get("type");
+	const manual = () => [...document.querySelectorAll<HTMLButtonElement>(".modal button")].find(b => b.textContent === "Type it in myself")?.click();
+	const find = params.get("find");
+	if (find) {
+		const box = document.querySelector<HTMLTextAreaElement>(".htp-find-box");
+		if (box) { box.value = find; box.dispatchEvent(new Event("input")); }
+		document.querySelector<HTMLButtonElement>(".htp-find-go")?.click();
+		await new Promise(r => setTimeout(r, 50));
+		if (params.get("pick")) document.querySelector<HTMLElement>(".htp-place-row")?.click();
+	}
+	if (params.get("tap")) {
+		const canvas = document.querySelector<HTMLElement>(".htp-map-canvas");
+		const r = canvas?.getBoundingClientRect();
+		if (canvas && r) canvas.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: r.left + r.width * 0.62, clientY: r.top + r.height * 0.4 }));
+		await new Promise(r => setTimeout(r, 50));
+	}
 	if (typed) {
+		manual();
 		const input = document.querySelector<HTMLInputElement>(".htp-name-input");
 		if (input) { input.value = typed; input.dispatchEvent(new Event("input")); }
 		if (params.get("pick")) document.querySelector<HTMLElement>(".suggestion-item")?.click();

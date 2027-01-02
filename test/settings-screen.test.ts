@@ -29,7 +29,7 @@ describe("settings screen", () => {
 			Outfits: ["Outfit in each day", "Outfits tab"],
 			"Outfits > More": ["Outfit tag", "Outfit icons", "Outfits embed", "Outfit dates property", "Make-up type property"],
 			Weather: ["Weather", "Temperature"],
-			Map: ["Map tiles"],
+			Map: ["Foursquare key", "Map tiles"],
 			"Weather > More": ["Trip location property"],
 			"New notes": ["Folder for new notes", "Template"],
 			"New notes > More": ["Menu property", "Opening hours property"],

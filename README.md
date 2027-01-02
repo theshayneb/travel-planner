@@ -133,7 +133,7 @@ map
 ````
 
 A small map with a marker for every place on the trip that has coordinates: notes linked to the trip with a `Geolink`,
-visits, and activities with coordinates typed in. It zooms to fit them all. Zoom with the + / − buttons or Ctrl + mouse wheel, and drag to move. Markers show their category's icon on its colour;
+visits, and activities with coordinates typed in. It zooms to fit them all. Tap a spot on the map to add a place there to the trip. Zoom with the + / − buttons or Ctrl + mouse wheel, and drag to move. Markers show their category's icon on its colour;
 tapping one opens its note (or the maps app for an activity without a note). Works with `trip:` too, e.g.
 `trip: next` and `map` on a dashboard. Map tiles come from OpenStreetMap (no API key), darkened in dark themes, and need
 a connection; offline the markers still show. Another provider can be set under Settings → Map → Map tiles.
